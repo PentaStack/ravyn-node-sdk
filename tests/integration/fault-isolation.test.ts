@@ -1,0 +1,117 @@
+import { ConsoleSource } from '../../src/capture/sources/console-source';
+import { Sink } from '../../src/capture/sink';
+import { sdkMeta } from '../../src/constants/sdk-meta';
+import { resolveConfig } from '../../src/config/resolve-config';
+import { ConfigError } from '../../src/config/config-error';
+import { EventBuffer } from '../../src/delivery/event-buffer';
+import { Exporter, ExportResult } from '../../src/delivery/exporter';
+import { Pipeline } from '../../src/processing/pipeline';
+import { Processor } from '../../src/processing/processor';
+import { createSdk, Sdk } from '../../src/sdk';
+import { init } from '../../src/index';
+import { TelemetryEvent } from '../../src/model/telemetry-event';
+import { LogRecord } from '../../src/model/log-record';
+import { FakeClock } from '../support/fake-clock';
+
+const DSN = 'http://supersecretpublickey@localhost:9000/1';
+
+class ThrowingProcessor implements Processor {
+  process(): TelemetryEvent | null {
+    throw new Error('processor exploded');
+  }
+}
+
+class ThrowingSink implements Sink {
+  emit(): void {
+    throw new Error('emit exploded');
+  }
+}
+
+class ThrowingExporter implements Exporter {
+  constructor(private readonly message: string) {}
+  export(): Promise<ExportResult> {
+    throw new Error(this.message);
+  }
+}
+
+function logRecord(): LogRecord {
+  return {
+    kind: 'log',
+    timestamp: 0,
+    message: 'hello',
+    context: { service: 'checkout', environment: 'test' },
+  };
+}
+
+describe('fault isolation', () => {
+  let originalConsoleLog: typeof console.log;
+
+  beforeEach(() => {
+    originalConsoleLog = console.log;
+  });
+
+  afterEach(() => {
+    console.log = originalConsoleLog;
+    jest.restoreAllMocks();
+  });
+
+  it('swallows a pipeline fault inside emit', () => {
+    const sdk = new Sdk(
+      new Pipeline([new ThrowingProcessor()]),
+      new EventBuffer(),
+      new ThrowingExporter('unused'),
+      new FakeClock(0),
+      sdkMeta
+    );
+
+    expect(() => sdk.emit(logRecord())).not.toThrow();
+  });
+
+  it('keeps the host console.log alive and its output intact when emit throws', () => {
+    const originalSpy = jest.fn();
+    console.log = originalSpy;
+    const source = new ConsoleSource(
+      new ThrowingSink(),
+      new FakeClock(0),
+      'checkout',
+      'test'
+    );
+    source.install();
+
+    expect(() => console.log('hello')).not.toThrow();
+    expect(originalSpy).toHaveBeenCalledWith('hello');
+
+    source.dispose();
+  });
+
+  it('does not crash the host when the exporter throws on export', async () => {
+    const config = resolveConfig({
+      dsn: DSN,
+      service: 'checkout',
+      environment: 'test',
+    });
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation();
+    const stderrSpy = jest.spyOn(process.stderr, 'write').mockImplementation();
+    const sdk = createSdk(config, {
+      clock: new FakeClock(0),
+      exporter: new ThrowingExporter('export failed for supersecretpublickey'),
+    });
+
+    expect(() => console.log('hi')).not.toThrow();
+    await expect(sdk.deliver()).resolves.toBeUndefined();
+
+    const leaked = [...errorSpy.mock.calls, ...stderrSpy.mock.calls]
+      .flat()
+      .some((part) => String(part).includes('supersecretpublickey'));
+    expect(leaked).toBe(false);
+  });
+
+  it('still fails closed and throws on invalid config', () => {
+    expect(() => init({ dsn: 'not a url' })).toThrow(ConfigError);
+  });
+
+  it('returns a usable sdk for valid config', () => {
+    const sdk = init({ dsn: DSN, service: 'checkout', environment: 'test' });
+    expect(sdk).toBeInstanceOf(Sdk);
+  });
+});

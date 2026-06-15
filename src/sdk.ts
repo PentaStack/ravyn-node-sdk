@@ -6,6 +6,7 @@ import { EventBuffer } from './delivery/event-buffer';
 import { Exporter } from './delivery/exporter';
 import { HttpExporter } from './delivery/http-exporter';
 import { Clock } from './foundation/clock';
+import { guard, guardAsync } from './foundation/guard';
 import { SystemClock } from './foundation/system-clock';
 import { Envelope } from './model/envelope';
 import { SdkMeta } from './model/sdk-meta';
@@ -22,24 +23,28 @@ export class Sdk implements Sink {
   ) {}
 
   emit(event: TelemetryEvent): void {
-    const processed = this.pipeline.run(event);
-    if (processed === null) {
-      return;
-    }
-    this.buffer.add(processed);
+    guard(() => {
+      const processed = this.pipeline.run(event);
+      if (processed === null) {
+        return;
+      }
+      this.buffer.add(processed);
+    });
   }
 
   async deliver(): Promise<void> {
-    const events = this.buffer.drain();
-    if (events.length === 0) {
-      return;
-    }
-    const envelope: Envelope = {
-      sentAt: this.clock.now(),
-      sdk: this.meta,
-      events,
-    };
-    await this.exporter.export(envelope);
+    await guardAsync(async () => {
+      const events = this.buffer.drain();
+      if (events.length === 0) {
+        return;
+      }
+      const envelope: Envelope = {
+        sentAt: this.clock.now(),
+        sdk: this.meta,
+        events,
+      };
+      await this.exporter.export(envelope);
+    });
   }
 }
 

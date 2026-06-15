@@ -1,4 +1,5 @@
 import { Clock } from '../../foundation/clock';
+import { guard } from '../../foundation/guard';
 import { LogRecord } from '../../model/log-record';
 import { LogSource } from '../log-source';
 import { Sink } from '../sink';
@@ -18,7 +19,7 @@ export class ConsoleSource implements LogSource {
     const original = console.log.bind(console);
     this.original = original;
     console.log = (...parts: unknown[]): void => {
-      this.sink.emit(this.toLogRecord(parts));
+      guard(() => this.sink.emit(this.toLogRecord(parts)));
       original(...parts);
     };
   }
