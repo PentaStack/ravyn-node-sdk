@@ -1,0 +1,36 @@
+{
+  "name": "@pentastack/sdk",
+  "version": "0.0.0",
+  "description": "Pentastack Node.js telemetry SDK",
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "npm run build && node examples/sample-app/index.mjs",
+    "collector": "node examples/collector.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/node": "^20.14.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.5",
+    "tsup": "^8.1.0",
+    "typescript": "^5.5.0"
+  }
+}

@@ -1,0 +1,77 @@
+# dependencies
+node_modules/
+
+# environment variables
+.env
+
+# build output
+dist/
+build/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+*.log
+
+# coverage
+coverage/
+.nyc_output/
+
+# runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# local env files
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# misc
+.DS_Store
+.idea/
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# IDE and editor folders
+*.swp
+*~
+
+# npm pack
+*.tgz
+
+# optional npm cache
+.npm
+
+# npm package lock
+package-lock.json
+
+# TypeScript
+*.tsbuildinfo
+
+# Yarn
+.yarn/**
+.yarnrc.yml
+
+# Parcel
+.cache/
+
+# Serverless directories
+.serverless/
+
+# Mac
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
