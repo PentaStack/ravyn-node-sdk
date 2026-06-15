@@ -1,9 +1,11 @@
-import { flush, init } from '../../src/index';
-
 describe('flush facade', () => {
+  let init: typeof import('../../src/index').init;
+  let flush: typeof import('../../src/index').flush;
   let originalConsoleLog: typeof console.log;
 
   beforeEach(() => {
+    jest.resetModules();
+    ({ init, flush } = require('../../src/index'));
     originalConsoleLog = console.log;
   });
 

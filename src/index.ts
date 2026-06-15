@@ -8,7 +8,13 @@ export type { SdkOptions };
 let instance: Sdk | undefined;
 
 export function init(options: SdkOptions): Sdk | undefined {
+  if (instance) {
+    return instance;
+  }
   const config = resolveConfig(options);
+  if (!config.enabled) {
+    return undefined;
+  }
   instance = guard(() => createSdk(config));
   return instance;
 }
