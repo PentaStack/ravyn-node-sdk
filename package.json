@@ -19,8 +19,8 @@
   ],
   "scripts": {
     "build": "tsup",
-    "dev": "npm run build && node examples/sample-app/index.mjs",
-    "collector": "node examples/collector.mjs",
+    "dev": "npx tsx sample-app/index.ts",
+    "collector": "npx tsx sample-app/collector.ts",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "format": "prettier --write ."

@@ -79,7 +79,7 @@ describe('fault isolation', () => {
       breaker,
       testDiagnostics()
     );
-    const sdk = new Sdk(new Pipeline([new ThrowingProcessor()]), dispatcher, testDiagnostics());
+    const sdk = new Sdk(new Pipeline([new ThrowingProcessor()]), dispatcher, testDiagnostics(), clock, { service: 'checkout', environment: 'test' });
 
     expect(() => sdk.emit(logRecord())).not.toThrow();
   });

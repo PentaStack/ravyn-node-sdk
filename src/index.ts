@@ -19,6 +19,10 @@ export function init(options: SdkOptions): Sdk | undefined {
   return instance;
 }
 
+export function captureException(error: unknown): void {
+  guard(() => instance?.captureException(error));
+}
+
 export async function flush(): Promise<void> {
   await guardAsync(() => instance?.deliver() ?? Promise.resolve());
 }

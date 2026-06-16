@@ -1,4 +1,6 @@
 import { ConsoleSource } from './capture/sources/console-source';
+import { GlobalErrorHooks } from './capture/errors/global-error-hooks';
+import { toErrorEvent } from './capture/errors/to-error-event';
 import { Sink } from './capture/sink';
 import { SdkConfig } from './config/config';
 import { sdkMeta } from './constants/sdk-meta';
@@ -14,11 +16,16 @@ import { Clock } from './foundation/clock';
 import { Diagnostics } from './foundation/diagnostics';
 import { guard, guardAsync } from './foundation/guard';
 import { Lifecycle } from './foundation/lifecycle';
+import { NodeProcessErrors } from './foundation/node-process-errors';
+import { NodeProcessExit } from './foundation/node-process-exit';
 import { NodeProcessSignals } from './foundation/node-process-signals';
+import { ProcessErrors } from './foundation/process-errors';
+import { ProcessExit } from './foundation/process-exit';
 import { ProcessSignals } from './foundation/process-signals';
 import { Randomness } from './foundation/randomness';
 import { SystemClock } from './foundation/system-clock';
 import { SystemRandomness } from './foundation/system-randomness';
+import { EventContext } from './model/event-context';
 import { TelemetryEvent } from './model/telemetry-event';
 import { Pipeline } from './processing/pipeline';
 
@@ -28,11 +35,20 @@ export class Sdk implements Sink {
   constructor(
     private readonly pipeline: Pipeline,
     private readonly dispatcher: Dispatcher,
-    private readonly diagnostics: Diagnostics
+    private readonly diagnostics: Diagnostics,
+    private readonly clock: Clock,
+    private readonly context: EventContext
   ) {}
 
   bindLifecycle(lifecycle: Lifecycle): void {
     this.lifecycle = lifecycle;
+  }
+
+  captureException(error: unknown): void {
+    guard(
+      () => this.emit(toErrorEvent(error, false, this.clock, this.context)),
+      (fault) => this.diagnostics.record(fault)
+    );
   }
 
   emit(event: TelemetryEvent): void {
@@ -70,6 +86,8 @@ export function createSdk(
     exporter?: Exporter;
     randomness?: Randomness;
     signals?: ProcessSignals;
+    processErrors?: ProcessErrors;
+    processExit?: ProcessExit;
     diagnostics?: Diagnostics;
   } = {}
 ): Sdk {
@@ -77,6 +95,8 @@ export function createSdk(
   const exporter = dependencies.exporter ?? new HttpExporter(config.dsn);
   const randomness = dependencies.randomness ?? new SystemRandomness();
   const registrar = dependencies.signals ?? new NodeProcessSignals();
+  const processErrors = dependencies.processErrors ?? new NodeProcessErrors();
+  const processExit = dependencies.processExit ?? new NodeProcessExit();
   const writeStderr = process.stderr.write.bind(process.stderr);
   const diagnostics =
     dependencies.diagnostics ??
@@ -111,9 +131,20 @@ export function createSdk(
   });
   dispatcher.bindBatcher(batcher);
   const pipeline = new Pipeline([]);
-  const sdk = new Sdk(pipeline, dispatcher, diagnostics);
+  const context: EventContext = { service: config.service, environment: config.environment };
+  const sdk = new Sdk(pipeline, dispatcher, diagnostics, clock, context);
   const source = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics);
   source.install();
+  const hooks = new GlobalErrorHooks(
+    sdk,
+    clock,
+    context,
+    () => dispatcher.drainForShutdown(),
+    processErrors,
+    processExit,
+    diagnostics
+  );
+  hooks.install();
   const lifecycle = new Lifecycle(
     ['SIGTERM', 'SIGINT'],
     registrar,
