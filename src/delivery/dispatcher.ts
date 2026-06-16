@@ -13,6 +13,7 @@ import { RetryPolicy } from './retry-policy';
 
 export class Dispatcher {
   private batcher: Batcher | undefined;
+  private chain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly queue: EventQueue,
@@ -35,34 +36,43 @@ export class Dispatcher {
     this.batcher?.add();
   }
 
-  async flushBatch(): Promise<void> {
-    await guardAsync(
-      () => this.drainBatch(),
-      (error) => this.diagnostics.record(error)
-    );
+  flushBatch(): Promise<void> {
+    return this.serialize(() => this.drainBatch(false));
   }
 
-  async flush(): Promise<void> {
-    await guardAsync(
-      () => this.drainAll(),
-      (error) => this.diagnostics.record(error)
-    );
+  flush(): Promise<void> {
+    return this.serialize(() => this.drainAll(false));
   }
 
-  private async drainAll(): Promise<void> {
+  drainForShutdown(): Promise<void> {
+    return this.serialize(() => this.drainAll(true));
+  }
+
+  private serialize(work: () => Promise<void>): Promise<void> {
+    const next = this.chain
+      .then(() => guardAsync(work, (error) => this.diagnostics.record(error)))
+      .then(() => undefined);
+    this.chain = next;
+    return next;
+  }
+
+  private async drainAll(force: boolean): Promise<void> {
     this.batcher?.clear();
-    while (!this.queue.isEmpty && !this.breaker.isOpen()) {
-      await this.flushBatch();
+    while (!this.queue.isEmpty && (force || !this.breaker.isOpen())) {
+      const before = this.queue.size;
+      await this.drainBatch(force);
+      if (this.queue.size >= before) {
+        return;
+      }
     }
   }
 
-  private async drainBatch(): Promise<void> {
-    this.batcher?.clear();
+  private async drainBatch(force: boolean): Promise<void> {
     const events = this.queue.dequeueBatch(this.maxBatchSize);
     if (events.length === 0) {
       return;
     }
-    if (this.breaker.isOpen()) {
+    if (!force && this.breaker.isOpen()) {
       this.queue.requeueFront(events);
       return;
     }

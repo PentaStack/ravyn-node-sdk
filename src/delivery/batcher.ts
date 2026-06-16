@@ -14,11 +14,12 @@ export class Batcher {
       return;
     }
     this.pending += 1;
-    if (this.timer === undefined) {
-      this.timer = setTimeout(() => this.fire(), this.flushIntervalMs);
-    }
     if (this.pending >= this.maxBatchSize) {
       this.fire();
+      return;
+    }
+    if (this.timer === undefined) {
+      this.timer = setTimeout(() => this.fire(), this.flushIntervalMs);
     }
   }
 

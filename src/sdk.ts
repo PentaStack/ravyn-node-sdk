@@ -117,7 +117,7 @@ export function createSdk(
   const lifecycle = new Lifecycle(
     ['SIGTERM', 'SIGINT'],
     registrar,
-    () => dispatcher.flush(),
+    () => dispatcher.drainForShutdown(),
     shutdownTimeoutMs,
     () => source.dispose(),
     () => batcher.stop(),

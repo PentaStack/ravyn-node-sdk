@@ -33,10 +33,18 @@ export class CircuitBreaker {
   }
 
   recordFailure(): void {
+    if (this.state === 'half-open') {
+      this.trip();
+      return;
+    }
     this.failureCount += 1;
     if (this.failureCount >= this.failureThreshold) {
-      this.state = 'open';
-      this.openedAt = this.clock.now();
+      this.trip();
     }
+  }
+
+  private trip(): void {
+    this.state = 'open';
+    this.openedAt = this.clock.now();
   }
 }

@@ -171,6 +171,36 @@ describe('Dispatcher', () => {
     expect(preserved[0]?.timestamp).toBe(42);
   });
 
+  it('shutdown drains past an open breaker, but flush() does not', async () => {
+    const clock = new FakeClock(0);
+    const breaker = new CircuitBreaker(clock, 1, 60_000);
+    const exporter = new InMemoryExporter();
+    const queue = new EventQueue(100);
+    const dispatcher = new Dispatcher(
+      queue,
+      new Compressor(),
+      exporter,
+      clock,
+      sdkMeta,
+      10,
+      makeRetryPolicy(0),
+      breaker,
+      testDiagnostics()
+    );
+
+    breaker.recordFailure();
+    expect(breaker.isOpen()).toBe(true);
+    queue.enqueue(event(1));
+
+    await dispatcher.flush();
+    expect(exporter.payloads).toHaveLength(0);
+    expect(queue.size).toBe(1);
+
+    await dispatcher.drainForShutdown();
+    expect(exporter.payloads).toHaveLength(1);
+    expect(queue.size).toBe(0);
+  });
+
   it('retries on failure and succeeds on a later attempt', async () => {
     let callCount = 0;
     const eventuallyOk: Exporter = {
