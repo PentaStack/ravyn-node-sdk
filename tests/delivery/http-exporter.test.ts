@@ -1,20 +1,15 @@
+import { gzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { Dsn } from '../../src/config/dsn';
 import { HttpExporter } from '../../src/delivery/http-exporter';
-import { Envelope } from '../../src/model/envelope';
-import { LogRecord } from '../../src/model/log-record';
+import { ExportPayload } from '../../src/delivery/export-payload';
 
-const record: LogRecord = {
-  kind: 'log',
-  timestamp: 1000,
-  message: 'hello',
-  context: { service: 'checkout', environment: 'test' },
-};
+const gzipAsync = promisify(gzip);
 
-const envelope: Envelope = {
-  sentAt: 1000,
-  sdk: { name: '@pentastack/sdk', version: '0.0.0' },
-  events: [record],
-};
+async function makePayload(data: unknown): Promise<ExportPayload> {
+  const body = await gzipAsync(JSON.stringify(data));
+  return { body, contentEncoding: 'gzip' };
+}
 
 describe('HttpExporter', () => {
   const dsn = new Dsn('http://key@localhost:9000/1');
@@ -24,20 +19,24 @@ describe('HttpExporter', () => {
     jest.restoreAllMocks();
   });
 
-  it('POSTs the envelope JSON to the Dsn endpoint and reports success', async () => {
+  it('POSTs a gzip body with Content-Type and Content-Encoding headers', async () => {
     fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 200 }));
 
-    const result = await new HttpExporter(dsn).export(envelope);
+    const payload = await makePayload({ sentAt: 1000, sdk: { name: '@pentastack/sdk', version: '0.0.0' }, events: [] });
+    const result = await new HttpExporter(dsn).export(payload);
 
     expect(result).toEqual({ ok: true });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
     expect(url).toBe('http://localhost:9000');
     expect(init.method).toBe('POST');
-    expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' });
-    expect(JSON.parse(init.body)).toEqual(envelope);
+    expect(init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      'Content-Encoding': 'gzip',
+    });
+    expect(init.body).toBe(payload.body);
   });
 
   it('reports failure on a non-2xx response', async () => {
@@ -45,7 +44,8 @@ describe('HttpExporter', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 500 }));
 
-    await expect(new HttpExporter(dsn).export(envelope)).resolves.toEqual({
+    const payload = await makePayload({ sentAt: 1000, sdk: { name: '@pentastack/sdk', version: '0.0.0' }, events: [] });
+    await expect(new HttpExporter(dsn).export(payload)).resolves.toEqual({
       ok: false,
     });
   });
@@ -53,7 +53,8 @@ describe('HttpExporter', () => {
   it('swallows a transport failure and reports failure', async () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
 
-    await expect(new HttpExporter(dsn).export(envelope)).resolves.toEqual({
+    const payload = await makePayload({});
+    await expect(new HttpExporter(dsn).export(payload)).resolves.toEqual({
       ok: false,
     });
   });
@@ -64,7 +65,8 @@ describe('HttpExporter', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const log = jest.spyOn(console, 'log').mockImplementation(() => {});
 
-    await new HttpExporter(dsn).export(envelope);
+    const payload = await makePayload({});
+    await new HttpExporter(dsn).export(payload);
 
     expect(error).not.toHaveBeenCalled();
     expect(warn).not.toHaveBeenCalled();

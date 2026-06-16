@@ -4,6 +4,7 @@ import { Envelope } from '../model/envelope';
 import { SdkMeta } from '../model/sdk-meta';
 import { TelemetryEvent } from '../model/telemetry-event';
 import { Batcher } from './batcher';
+import { Compressor } from './compressor';
 import { EventQueue } from './event-queue';
 import { Exporter } from './exporter';
 
@@ -12,6 +13,7 @@ export class Dispatcher {
 
   constructor(
     private readonly queue: EventQueue,
+    private readonly compressor: Compressor,
     private readonly exporter: Exporter,
     private readonly clock: Clock,
     private readonly meta: SdkMeta,
@@ -38,7 +40,11 @@ export class Dispatcher {
       sdk: this.meta,
       events,
     };
-    await guardAsync(() => this.exporter.export(envelope));
+    const payload = await guardAsync(() => this.compressor.compress(envelope));
+    if (payload === undefined) {
+      return;
+    }
+    await guardAsync(() => this.exporter.export(payload));
   }
 
   async flush(): Promise<void> {

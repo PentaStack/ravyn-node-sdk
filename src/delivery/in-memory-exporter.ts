@@ -1,11 +1,11 @@
-import { Envelope } from '../model/envelope';
 import { Exporter, ExportResult } from './exporter';
+import { ExportPayload } from './export-payload';
 
 export class InMemoryExporter implements Exporter {
-  readonly envelopes: Envelope[] = [];
+  readonly payloads: ExportPayload[] = [];
 
-  export(envelope: Envelope): Promise<ExportResult> {
-    this.envelopes.push(envelope);
+  export(payload: ExportPayload): Promise<ExportResult> {
+    this.payloads.push(payload);
     return Promise.resolve({ ok: true });
   }
 }

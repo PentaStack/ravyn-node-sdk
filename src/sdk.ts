@@ -3,6 +3,7 @@ import { Sink } from './capture/sink';
 import { SdkConfig } from './config/config';
 import { sdkMeta } from './constants/sdk-meta';
 import { Batcher } from './delivery/batcher';
+import { Compressor } from './delivery/compressor';
 import { Dispatcher } from './delivery/dispatcher';
 import { EventQueue } from './delivery/event-queue';
 import { Exporter } from './delivery/exporter';
@@ -42,7 +43,8 @@ export function createSdk(
   const exporter = dependencies.exporter ?? new HttpExporter(config.dsn);
   const { maxBatchSize, flushIntervalMs, maxQueueSize } = config.transport;
   const queue = new EventQueue(maxQueueSize);
-  const dispatcher = new Dispatcher(queue, exporter, clock, sdkMeta, maxBatchSize);
+  const compressor = new Compressor();
+  const dispatcher = new Dispatcher(queue, compressor, exporter, clock, sdkMeta, maxBatchSize);
   const batcher = new Batcher(maxBatchSize, flushIntervalMs, () => {
     void dispatcher.flushBatch();
   });

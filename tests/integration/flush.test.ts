@@ -1,3 +1,5 @@
+import { decodePayload } from '../support/decode-payload';
+
 describe('flush facade', () => {
   let init: typeof import('../../src/index').init;
   let flush: typeof import('../../src/index').flush;
@@ -33,7 +35,8 @@ describe('flush facade', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [, requestInit] = fetchSpy.mock.calls[0];
-    expect(JSON.parse(requestInit.body)).toEqual({
+    const decoded = await decodePayload({ body: requestInit.body, contentEncoding: 'gzip' });
+    expect(decoded).toEqual({
       sentAt: expect.any(Number),
       sdk: { name: expect.any(String), version: expect.any(String) },
       events: [

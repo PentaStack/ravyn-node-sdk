@@ -1,7 +1,12 @@
+import { gunzip } from 'node:zlib';
+import { promisify } from 'node:util';
 import { resolveConfig } from '../../src/config/resolve-config';
 import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 import { createSdk } from '../../src/sdk';
 import { FakeClock } from '../support/fake-clock';
+import { decodePayload } from '../support/decode-payload';
+
+const gunzipAsync = promisify(gunzip);
 
 describe('walking skeleton', () => {
   let originalConsoleLog: typeof console.log;
@@ -29,8 +34,11 @@ describe('walking skeleton', () => {
     console.log('hello');
     await sdk.deliver();
 
-    expect(exporter.envelopes).toHaveLength(1);
-    expect(exporter.envelopes[0]).toEqual({
+    expect(exporter.payloads).toHaveLength(1);
+    const payload = exporter.payloads[0];
+    if (payload === undefined) { throw new Error('expected a stored payload'); }
+    const decoded = await decodePayload(payload);
+    expect(decoded).toEqual({
       sentAt: 1000,
       sdk: { name: expect.any(String), version: expect.any(String) },
       events: [
@@ -63,7 +71,13 @@ describe('walking skeleton', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
     expect(url).toBe('http://localhost:9000');
-    expect(JSON.parse(init.body)).toEqual({
+    expect(init.headers).toMatchObject({
+      'Content-Type': 'application/json',
+      'Content-Encoding': 'gzip',
+    });
+    const decompressed = await gunzipAsync(init.body);
+    const decoded = JSON.parse(decompressed.toString());
+    expect(decoded).toEqual({
       sentAt: 1000,
       sdk: { name: expect.any(String), version: expect.any(String) },
       events: [

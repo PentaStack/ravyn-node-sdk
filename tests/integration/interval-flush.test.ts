@@ -2,6 +2,11 @@ import { resolveConfig } from '../../src/config/resolve-config';
 import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 import { createSdk } from '../../src/sdk';
 import { FakeClock } from '../support/fake-clock';
+import { decodePayload } from '../support/decode-payload';
+
+function settleNative(): Promise<void> {
+  return new Promise((resolve) => { jest.useRealTimers(); setTimeout(resolve, 50); });
+}
 
 describe('interval flush', () => {
   let originalConsoleLog: typeof console.log;
@@ -28,23 +33,26 @@ describe('interval flush', () => {
     createSdk(config, { clock: new FakeClock(1000), exporter });
 
     console.log('hello');
-    expect(exporter.envelopes).toHaveLength(0);
+    expect(exporter.payloads).toHaveLength(0);
 
-    await jest.advanceTimersByTimeAsync(5000);
+    jest.advanceTimersByTime(5000);
+    await settleNative();
 
-    expect(exporter.envelopes).toEqual([
-      {
-        sentAt: 1000,
-        sdk: { name: expect.any(String), version: expect.any(String) },
-        events: [
-          {
-            kind: 'log',
-            timestamp: 1000,
-            message: 'hello',
-            context: { service: 'checkout', environment: 'test' },
-          },
-        ],
-      },
-    ]);
+    expect(exporter.payloads).toHaveLength(1);
+    const payload = exporter.payloads[0];
+    if (payload === undefined) { throw new Error('expected a stored payload'); }
+    const decoded = await decodePayload(payload);
+    expect(decoded).toEqual({
+      sentAt: 1000,
+      sdk: { name: expect.any(String), version: expect.any(String) },
+      events: [
+        {
+          kind: 'log',
+          timestamp: 1000,
+          message: 'hello',
+          context: { service: 'checkout', environment: 'test' },
+        },
+      ],
+    });
   });
 });
