@@ -28,6 +28,19 @@ describe('guard', () => {
     expect(errorSpy).not.toHaveBeenCalled();
     expect(stderrSpy).not.toHaveBeenCalled();
   });
+
+  it('reports the swallowed error to onFault and not on success', () => {
+    const onFault = jest.fn();
+    const boom = new Error('boom');
+
+    guard(() => {
+      throw boom;
+    }, onFault);
+    guard(() => 1, onFault);
+
+    expect(onFault).toHaveBeenCalledTimes(1);
+    expect(onFault).toHaveBeenCalledWith(boom);
+  });
 });
 
 describe('guardAsync', () => {
@@ -39,5 +52,15 @@ describe('guardAsync', () => {
     await expect(
       guardAsync(() => Promise.reject(new Error('down')))
     ).resolves.toBeUndefined();
+  });
+
+  it('reports the swallowed rejection to onFault', async () => {
+    const onFault = jest.fn();
+    const down = new Error('down');
+
+    await guardAsync(() => Promise.reject(down), onFault);
+
+    expect(onFault).toHaveBeenCalledTimes(1);
+    expect(onFault).toHaveBeenCalledWith(down);
   });
 });

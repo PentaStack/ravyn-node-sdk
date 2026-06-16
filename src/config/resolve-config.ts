@@ -11,6 +11,7 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     service: options.service ?? 'unknown-service',
     environment: options.environment ?? 'production',
     enabled: options.enabled ?? true,
+    debug: options.debug ?? false,
     transport: Object.freeze({
       ...transportDefaults,
       ...options.transport,

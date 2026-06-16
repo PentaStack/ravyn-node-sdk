@@ -10,6 +10,7 @@ import { EventQueue } from '../../src/delivery/event-queue';
 import { Exporter, ExportResult } from '../../src/delivery/exporter';
 import { ExportPayload } from '../../src/delivery/export-payload';
 import { RetryPolicy } from '../../src/delivery/retry-policy';
+import { Diagnostics } from '../../src/foundation/diagnostics';
 import { Pipeline } from '../../src/processing/pipeline';
 import { Processor } from '../../src/processing/processor';
 import { createSdk, Sdk } from '../../src/sdk';
@@ -19,6 +20,7 @@ import { LogRecord } from '../../src/model/log-record';
 import { FakeProcessSignals } from '../support/fake-process-signals';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
+import { testDiagnostics } from '../support/test-diagnostics';
 
 const DSN = 'http://supersecretpublickey@localhost:9000/1';
 
@@ -74,9 +76,10 @@ describe('fault isolation', () => {
       sdkMeta,
       100,
       retryPolicy,
-      breaker
+      breaker,
+      testDiagnostics()
     );
-    const sdk = new Sdk(new Pipeline([new ThrowingProcessor()]), dispatcher);
+    const sdk = new Sdk(new Pipeline([new ThrowingProcessor()]), dispatcher, testDiagnostics());
 
     expect(() => sdk.emit(logRecord())).not.toThrow();
   });
@@ -88,7 +91,8 @@ describe('fault isolation', () => {
       new ThrowingSink(),
       new FakeClock(0),
       'checkout',
-      'test'
+      'test',
+      testDiagnostics()
     );
     source.install();
 
@@ -128,5 +132,81 @@ describe('fault isolation', () => {
   it('returns a usable sdk for valid config', () => {
     const sdk = init({ dsn: DSN, service: 'checkout', environment: 'test' });
     expect(sdk).toBeInstanceOf(Sdk);
+  });
+});
+
+describe('systematic fault isolation: a thrown collaborator never reaches the host', () => {
+  const clock = new FakeClock(0);
+
+  function okExporter(): Exporter {
+    return { export: async (): Promise<ExportResult> => ({ ok: true }) };
+  }
+
+  function build(exporter: Exporter): {
+    dispatcher: Dispatcher;
+    queue: EventQueue;
+    compressor: Compressor;
+    breaker: CircuitBreaker;
+    diagnostics: Diagnostics;
+  } {
+    const queue = new EventQueue(10);
+    const compressor = new Compressor();
+    const breaker = new CircuitBreaker(clock, 100, 60_000);
+    const retryPolicy = new RetryPolicy(new FixedRandomness(0), 0, 0, 0);
+    const diagnostics = new Diagnostics(false, () => undefined, []);
+    const dispatcher = new Dispatcher(
+      queue,
+      compressor,
+      exporter,
+      clock,
+      sdkMeta,
+      100,
+      retryPolicy,
+      breaker,
+      diagnostics
+    );
+    queue.enqueue(logRecord());
+    return { dispatcher, queue, compressor, breaker, diagnostics };
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('survives a throwing queue and counts the fault', async () => {
+    const { dispatcher, queue, diagnostics } = build(okExporter());
+    jest.spyOn(queue, 'dequeueBatch').mockImplementation(() => {
+      throw new Error('queue exploded');
+    });
+
+    await expect(dispatcher.flushBatch()).resolves.toBeUndefined();
+    expect(diagnostics.errorCount).toBeGreaterThan(0);
+  });
+
+  it('survives a throwing compressor and counts the fault', async () => {
+    const { dispatcher, compressor, diagnostics } = build(okExporter());
+    jest.spyOn(compressor, 'compress').mockImplementation(() => {
+      throw new Error('compressor exploded');
+    });
+
+    await expect(dispatcher.flushBatch()).resolves.toBeUndefined();
+    expect(diagnostics.errorCount).toBeGreaterThan(0);
+  });
+
+  it('survives a throwing exporter and counts the fault', async () => {
+    const { dispatcher, diagnostics } = build(new ThrowingExporter('exporter exploded'));
+
+    await expect(dispatcher.flushBatch()).resolves.toBeUndefined();
+    expect(diagnostics.errorCount).toBeGreaterThan(0);
+  });
+
+  it('survives a throwing breaker and counts the fault', async () => {
+    const { dispatcher, breaker, diagnostics } = build(okExporter());
+    jest.spyOn(breaker, 'isOpen').mockImplementation(() => {
+      throw new Error('breaker exploded');
+    });
+
+    await expect(dispatcher.flushBatch()).resolves.toBeUndefined();
+    expect(diagnostics.errorCount).toBeGreaterThan(0);
   });
 });

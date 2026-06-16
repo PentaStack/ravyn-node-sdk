@@ -6,5 +6,6 @@ export interface SdkConfig {
   service: string;
   environment: string;
   enabled: boolean;
+  debug: boolean;
   transport: TransportConfig;
 }

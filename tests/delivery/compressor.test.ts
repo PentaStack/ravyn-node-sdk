@@ -12,6 +12,7 @@ import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 import { RetryPolicy } from '../../src/delivery/retry-policy';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
+import { testDiagnostics } from '../support/test-diagnostics';
 
 const gunzipAsync = promisify(gunzip);
 
@@ -67,7 +68,8 @@ describe('Compressor', () => {
       sdkMeta,
       100,
       retryPolicy,
-      breaker
+      breaker,
+      testDiagnostics()
     );
 
     dispatcher.enqueue({

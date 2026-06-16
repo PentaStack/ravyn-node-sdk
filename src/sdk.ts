@@ -11,6 +11,7 @@ import { Exporter } from './delivery/exporter';
 import { HttpExporter } from './delivery/http-exporter';
 import { RetryPolicy } from './delivery/retry-policy';
 import { Clock } from './foundation/clock';
+import { Diagnostics } from './foundation/diagnostics';
 import { guard, guardAsync } from './foundation/guard';
 import { Lifecycle } from './foundation/lifecycle';
 import { NodeProcessSignals } from './foundation/node-process-signals';
@@ -26,7 +27,8 @@ export class Sdk implements Sink {
 
   constructor(
     private readonly pipeline: Pipeline,
-    private readonly dispatcher: Dispatcher
+    private readonly dispatcher: Dispatcher,
+    private readonly diagnostics: Diagnostics
   ) {}
 
   bindLifecycle(lifecycle: Lifecycle): void {
@@ -34,21 +36,30 @@ export class Sdk implements Sink {
   }
 
   emit(event: TelemetryEvent): void {
-    guard(() => {
-      const processed = this.pipeline.run(event);
-      if (processed === null) {
-        return;
-      }
-      this.dispatcher.enqueue(processed);
-    });
+    guard(
+      () => {
+        const processed = this.pipeline.run(event);
+        if (processed === null) {
+          return;
+        }
+        this.dispatcher.enqueue(processed);
+      },
+      (error) => this.diagnostics.record(error)
+    );
   }
 
   async deliver(): Promise<void> {
-    await guardAsync(() => this.dispatcher.flush());
+    await guardAsync(
+      () => this.dispatcher.flush(),
+      (error) => this.diagnostics.record(error)
+    );
   }
 
   async shutdown(): Promise<void> {
-    await guardAsync(() => this.lifecycle?.shutdown() ?? Promise.resolve());
+    await guardAsync(
+      () => this.lifecycle?.shutdown() ?? Promise.resolve(),
+      (error) => this.diagnostics.record(error)
+    );
   }
 }
 
@@ -59,12 +70,20 @@ export function createSdk(
     exporter?: Exporter;
     randomness?: Randomness;
     signals?: ProcessSignals;
+    diagnostics?: Diagnostics;
   } = {}
 ): Sdk {
   const clock = dependencies.clock ?? new SystemClock();
   const exporter = dependencies.exporter ?? new HttpExporter(config.dsn);
   const randomness = dependencies.randomness ?? new SystemRandomness();
   const registrar = dependencies.signals ?? new NodeProcessSignals();
+  const writeStderr = process.stderr.write.bind(process.stderr);
+  const diagnostics =
+    dependencies.diagnostics ??
+    new Diagnostics(config.debug, (line) => void writeStderr(line), [
+      config.dsn.publicKey,
+      config.dsn.endpoint,
+    ]);
   const { maxBatchSize, flushIntervalMs, maxQueueSize, shutdownTimeoutMs, retry, breaker } =
     config.transport;
   const queue = new EventQueue(maxQueueSize);
@@ -84,15 +103,16 @@ export function createSdk(
     sdkMeta,
     maxBatchSize,
     retryPolicy,
-    circuitBreaker
+    circuitBreaker,
+    diagnostics
   );
   const batcher = new Batcher(maxBatchSize, flushIntervalMs, () => {
     void dispatcher.flushBatch();
   });
   dispatcher.bindBatcher(batcher);
   const pipeline = new Pipeline([]);
-  const sdk = new Sdk(pipeline, dispatcher);
-  const source = new ConsoleSource(sdk, clock, config.service, config.environment);
+  const sdk = new Sdk(pipeline, dispatcher, diagnostics);
+  const source = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics);
   source.install();
   const lifecycle = new Lifecycle(
     ['SIGTERM', 'SIGINT'],
@@ -100,7 +120,8 @@ export function createSdk(
     () => dispatcher.flush(),
     shutdownTimeoutMs,
     () => source.dispose(),
-    () => batcher.stop()
+    () => batcher.stop(),
+    diagnostics
   );
   sdk.bindLifecycle(lifecycle);
   lifecycle.install();

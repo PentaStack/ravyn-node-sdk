@@ -11,6 +11,7 @@ import { TelemetryEvent } from '../../src/model/telemetry-event';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
 import { decodePayload } from '../support/decode-payload';
+import { testDiagnostics } from '../support/test-diagnostics';
 
 function event(timestamp: number): TelemetryEvent {
   return {
@@ -44,7 +45,8 @@ function wire(
     sdkMeta,
     maxBatchSize,
     retryPolicy,
-    breaker
+    breaker,
+    testDiagnostics()
   );
   const batcher = new Batcher(maxBatchSize, flushIntervalMs, () => {
     void dispatcher.flushBatch();
@@ -109,7 +111,8 @@ describe('Dispatcher', () => {
       sdkMeta,
       10,
       retryPolicy,
-      breaker
+      breaker,
+      testDiagnostics()
     );
 
     queue.enqueue(event(1));
@@ -151,7 +154,8 @@ describe('Dispatcher', () => {
       sdkMeta,
       10,
       retryPolicy,
-      breaker
+      breaker,
+      testDiagnostics()
     );
 
     queue.enqueue(event(42));

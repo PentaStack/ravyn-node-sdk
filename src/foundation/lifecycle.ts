@@ -1,3 +1,5 @@
+import { Diagnostics } from './diagnostics';
+import { guardAsync } from './guard';
 import { ProcessSignals } from './process-signals';
 
 export class Lifecycle {
@@ -12,7 +14,8 @@ export class Lifecycle {
     private readonly flush: () => Promise<void>,
     private readonly timeoutMs: number,
     private readonly stopAccepting: () => void,
-    private readonly stopProcessing: () => void
+    private readonly stopProcessing: () => void,
+    private readonly diagnostics: Diagnostics
   ) {}
 
   install(): void {
@@ -29,6 +32,13 @@ export class Lifecycle {
   }
 
   private async run(): Promise<void> {
+    await guardAsync(
+      () => this.drain(),
+      (error) => this.diagnostics.record(error)
+    );
+  }
+
+  private async drain(): Promise<void> {
     this.stopAccepting();
     await this.boundedDrain();
     this.stopProcessing();

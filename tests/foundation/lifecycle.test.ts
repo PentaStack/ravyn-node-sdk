@@ -1,5 +1,6 @@
 import { Lifecycle } from '../../src/foundation/lifecycle';
 import { FakeProcessSignals } from '../support/fake-process-signals';
+import { testDiagnostics } from '../support/test-diagnostics';
 
 const SIGNALS: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
 
@@ -16,7 +17,8 @@ describe('Lifecycle', () => {
       flush,
       5000,
       () => order.push('stopAccepting'),
-      () => order.push('stopProcessing')
+      () => order.push('stopProcessing'),
+      testDiagnostics()
     );
     lifecycle.install();
 
@@ -32,7 +34,15 @@ describe('Lifecycle', () => {
     const flush = jest.fn(async () => undefined);
     const stopAccepting = jest.fn();
     const stopProcessing = jest.fn();
-    const lifecycle = new Lifecycle(SIGNALS, signals, flush, 5000, stopAccepting, stopProcessing);
+    const lifecycle = new Lifecycle(
+      SIGNALS,
+      signals,
+      flush,
+      5000,
+      stopAccepting,
+      stopProcessing,
+      testDiagnostics()
+    );
     lifecycle.install();
 
     signals.trigger('SIGTERM');
@@ -57,7 +67,8 @@ describe('Lifecycle', () => {
       () => new Promise<void>(() => undefined),
       50,
       () => undefined,
-      stopProcessing
+      stopProcessing,
+      testDiagnostics()
     );
 
     const done = lifecycle.shutdown();

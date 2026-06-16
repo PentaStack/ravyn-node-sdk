@@ -5,5 +5,6 @@ export interface SdkOptions {
   service?: string;
   environment?: string;
   enabled?: boolean;
+  debug?: boolean;
   transport?: TransportOptions;
 }

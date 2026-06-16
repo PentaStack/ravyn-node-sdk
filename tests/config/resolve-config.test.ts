@@ -35,6 +35,11 @@ describe('resolveConfig transport', () => {
     expect(config.transport.shutdownTimeoutMs).toBe(250);
   });
 
+  it('defaults debug to false and honors an override', () => {
+    expect(resolveConfig({ dsn }).debug).toBe(false);
+    expect(resolveConfig({ dsn, debug: true }).debug).toBe(true);
+  });
+
   it('freezes the resolved transport block', () => {
     const config = resolveConfig({ dsn });
 

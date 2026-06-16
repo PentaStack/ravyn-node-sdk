@@ -1,4 +1,5 @@
 import { Clock } from '../../foundation/clock';
+import { Diagnostics } from '../../foundation/diagnostics';
 import { guard } from '../../foundation/guard';
 import { LogRecord } from '../../model/log-record';
 import { LogSource } from '../log-source';
@@ -12,14 +13,18 @@ export class ConsoleSource implements LogSource {
     private readonly sink: Sink,
     private readonly clock: Clock,
     private readonly service: string,
-    private readonly environment: string
+    private readonly environment: string,
+    private readonly diagnostics: Diagnostics
   ) {}
 
   install(): void {
     const original = console.log.bind(console);
     this.original = original;
     console.log = (...parts: unknown[]): void => {
-      guard(() => this.sink.emit(this.toLogRecord(parts)));
+      guard(
+        () => this.sink.emit(this.toLogRecord(parts)),
+        (error) => this.diagnostics.record(error)
+      );
       original(...parts);
     };
   }

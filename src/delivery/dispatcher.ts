@@ -1,5 +1,6 @@
 import { guardAsync } from '../foundation/guard';
 import { Clock } from '../foundation/clock';
+import { Diagnostics } from '../foundation/diagnostics';
 import { Envelope } from '../model/envelope';
 import { SdkMeta } from '../model/sdk-meta';
 import { TelemetryEvent } from '../model/telemetry-event';
@@ -21,7 +22,8 @@ export class Dispatcher {
     private readonly meta: SdkMeta,
     private readonly maxBatchSize: number,
     private readonly retryPolicy: RetryPolicy,
-    private readonly breaker: CircuitBreaker
+    private readonly breaker: CircuitBreaker,
+    private readonly diagnostics: Diagnostics
   ) {}
 
   bindBatcher(batcher: Batcher): void {
@@ -34,6 +36,27 @@ export class Dispatcher {
   }
 
   async flushBatch(): Promise<void> {
+    await guardAsync(
+      () => this.drainBatch(),
+      (error) => this.diagnostics.record(error)
+    );
+  }
+
+  async flush(): Promise<void> {
+    await guardAsync(
+      () => this.drainAll(),
+      (error) => this.diagnostics.record(error)
+    );
+  }
+
+  private async drainAll(): Promise<void> {
+    this.batcher?.clear();
+    while (!this.queue.isEmpty && !this.breaker.isOpen()) {
+      await this.flushBatch();
+    }
+  }
+
+  private async drainBatch(): Promise<void> {
     this.batcher?.clear();
     const events = this.queue.dequeueBatch(this.maxBatchSize);
     if (events.length === 0) {
@@ -48,14 +71,20 @@ export class Dispatcher {
       sdk: this.meta,
       events,
     };
-    const payload = await guardAsync(() => this.compressor.compress(envelope));
+    const payload = await guardAsync(
+      () => this.compressor.compress(envelope),
+      (error) => this.diagnostics.record(error)
+    );
     if (payload === undefined) {
       this.queue.requeueFront(events);
       return;
     }
     let attempt = 0;
     for (;;) {
-      const result = await guardAsync(() => this.exporter.export(payload));
+      const result = await guardAsync(
+        () => this.exporter.export(payload),
+        (error) => this.diagnostics.record(error)
+      );
       if (result === undefined) {
         this.breaker.recordFailure();
         this.queue.requeueFront(events);
@@ -74,13 +103,6 @@ export class Dispatcher {
         this.queue.requeueFront(events);
         return;
       }
-    }
-  }
-
-  async flush(): Promise<void> {
-    this.batcher?.clear();
-    while (!this.queue.isEmpty && !this.breaker.isOpen()) {
-      await this.flushBatch();
     }
   }
 }
