@@ -2,24 +2,21 @@ import { ConsoleSource } from './capture/sources/console-source';
 import { Sink } from './capture/sink';
 import { SdkConfig } from './config/config';
 import { sdkMeta } from './constants/sdk-meta';
-import { EventBuffer } from './delivery/event-buffer';
+import { Batcher } from './delivery/batcher';
+import { Dispatcher } from './delivery/dispatcher';
+import { EventQueue } from './delivery/event-queue';
 import { Exporter } from './delivery/exporter';
 import { HttpExporter } from './delivery/http-exporter';
 import { Clock } from './foundation/clock';
 import { guard, guardAsync } from './foundation/guard';
 import { SystemClock } from './foundation/system-clock';
-import { Envelope } from './model/envelope';
-import { SdkMeta } from './model/sdk-meta';
 import { TelemetryEvent } from './model/telemetry-event';
 import { Pipeline } from './processing/pipeline';
 
 export class Sdk implements Sink {
   constructor(
     private readonly pipeline: Pipeline,
-    private readonly buffer: EventBuffer,
-    private readonly exporter: Exporter,
-    private readonly clock: Clock,
-    private readonly meta: SdkMeta
+    private readonly dispatcher: Dispatcher
   ) {}
 
   emit(event: TelemetryEvent): void {
@@ -28,23 +25,12 @@ export class Sdk implements Sink {
       if (processed === null) {
         return;
       }
-      this.buffer.add(processed);
+      this.dispatcher.enqueue(processed);
     });
   }
 
   async deliver(): Promise<void> {
-    await guardAsync(async () => {
-      const events = this.buffer.drain();
-      if (events.length === 0) {
-        return;
-      }
-      const envelope: Envelope = {
-        sentAt: this.clock.now(),
-        sdk: this.meta,
-        events,
-      };
-      await this.exporter.export(envelope);
-    });
+    await guardAsync(() => this.dispatcher.flush());
   }
 }
 
@@ -54,9 +40,15 @@ export function createSdk(
 ): Sdk {
   const clock = dependencies.clock ?? new SystemClock();
   const exporter = dependencies.exporter ?? new HttpExporter(config.dsn);
-  const buffer = new EventBuffer();
+  const { maxBatchSize, flushIntervalMs, maxQueueSize } = config.transport;
+  const queue = new EventQueue(maxQueueSize);
+  const dispatcher = new Dispatcher(queue, exporter, clock, sdkMeta, maxBatchSize);
+  const batcher = new Batcher(maxBatchSize, flushIntervalMs, () => {
+    void dispatcher.flushBatch();
+  });
+  dispatcher.bindBatcher(batcher);
   const pipeline = new Pipeline([]);
-  const sdk = new Sdk(pipeline, buffer, exporter, clock, sdkMeta);
+  const sdk = new Sdk(pipeline, dispatcher);
   const source = new ConsoleSource(
     sdk,
     clock,

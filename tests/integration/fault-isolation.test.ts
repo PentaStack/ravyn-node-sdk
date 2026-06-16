@@ -3,7 +3,8 @@ import { Sink } from '../../src/capture/sink';
 import { sdkMeta } from '../../src/constants/sdk-meta';
 import { resolveConfig } from '../../src/config/resolve-config';
 import { ConfigError } from '../../src/config/config-error';
-import { EventBuffer } from '../../src/delivery/event-buffer';
+import { Dispatcher } from '../../src/delivery/dispatcher';
+import { EventQueue } from '../../src/delivery/event-queue';
 import { Exporter, ExportResult } from '../../src/delivery/exporter';
 import { Pipeline } from '../../src/processing/pipeline';
 import { Processor } from '../../src/processing/processor';
@@ -56,13 +57,14 @@ describe('fault isolation', () => {
   });
 
   it('swallows a pipeline fault inside emit', () => {
-    const sdk = new Sdk(
-      new Pipeline([new ThrowingProcessor()]),
-      new EventBuffer(),
+    const dispatcher = new Dispatcher(
+      new EventQueue(10),
       new ThrowingExporter('unused'),
       new FakeClock(0),
-      sdkMeta
+      sdkMeta,
+      100
     );
+    const sdk = new Sdk(new Pipeline([new ThrowingProcessor()]), dispatcher);
 
     expect(() => sdk.emit(logRecord())).not.toThrow();
   });
