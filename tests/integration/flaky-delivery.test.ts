@@ -1,6 +1,7 @@
 import { resolveConfig } from '../../src/config/resolve-config';
 import { createSdk } from '../../src/sdk';
 import { FakeClock } from '../support/fake-clock';
+import { FakeProcessSignals } from '../support/fake-process-signals';
 import { FixedRandomness } from '../support/fixed-randomness';
 import { ExportPayload } from '../../src/delivery/export-payload';
 import { ExportResult } from '../../src/delivery/exporter';
@@ -38,7 +39,12 @@ describe('flaky delivery', () => {
         breaker: { failureThreshold: 1, cooldownMs: 5_000 },
       },
     });
-    const sdk = createSdk(config, { clock, exporter: flakyExporter, randomness });
+    const sdk = createSdk(config, {
+      clock,
+      exporter: flakyExporter,
+      randomness,
+      signals: new FakeProcessSignals(),
+    });
 
     jest.useFakeTimers();
 

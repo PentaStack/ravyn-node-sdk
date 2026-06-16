@@ -16,6 +16,7 @@ import { createSdk, Sdk } from '../../src/sdk';
 import { init } from '../../src/index';
 import { TelemetryEvent } from '../../src/model/telemetry-event';
 import { LogRecord } from '../../src/model/log-record';
+import { FakeProcessSignals } from '../support/fake-process-signals';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
 
@@ -108,6 +109,7 @@ describe('fault isolation', () => {
     const sdk = createSdk(config, {
       clock: new FakeClock(0),
       exporter: new ThrowingExporter('export failed for supersecretpublickey'),
+      signals: new FakeProcessSignals(),
     });
 
     expect(() => console.log('hi')).not.toThrow();

@@ -2,6 +2,7 @@ import { resolveConfig } from '../../src/config/resolve-config';
 import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 import { createSdk } from '../../src/sdk';
 import { FakeClock } from '../support/fake-clock';
+import { FakeProcessSignals } from '../support/fake-process-signals';
 import { decodePayload } from '../support/decode-payload';
 
 function settleNative(): Promise<void> {
@@ -30,7 +31,7 @@ describe('interval flush', () => {
       environment: 'test',
       transport: { flushIntervalMs: 5000 },
     });
-    createSdk(config, { clock: new FakeClock(1000), exporter });
+    createSdk(config, { clock: new FakeClock(1000), exporter, signals: new FakeProcessSignals() });
 
     console.log('hello');
     expect(exporter.payloads).toHaveLength(0);

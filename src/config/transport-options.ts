@@ -5,6 +5,7 @@ export interface TransportOptions {
   maxBatchSize?: number;
   flushIntervalMs?: number;
   maxQueueSize?: number;
+  shutdownTimeoutMs?: number;
   retry?: RetryOptions;
   breaker?: BreakerOptions;
 }

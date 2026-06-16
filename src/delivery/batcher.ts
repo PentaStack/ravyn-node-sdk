@@ -1,5 +1,6 @@
 export class Batcher {
   private pending = 0;
+  private stopped = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
@@ -9,6 +10,9 @@ export class Batcher {
   ) {}
 
   add(): void {
+    if (this.stopped) {
+      return;
+    }
     this.pending += 1;
     if (this.timer === undefined) {
       this.timer = setTimeout(() => this.fire(), this.flushIntervalMs);
@@ -24,6 +28,11 @@ export class Batcher {
       this.timer = undefined;
     }
     this.pending = 0;
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.clear();
   }
 
   private fire(): void {

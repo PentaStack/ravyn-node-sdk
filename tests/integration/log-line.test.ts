@@ -4,6 +4,7 @@ import { resolveConfig } from '../../src/config/resolve-config';
 import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 import { createSdk } from '../../src/sdk';
 import { FakeClock } from '../support/fake-clock';
+import { FakeProcessSignals } from '../support/fake-process-signals';
 import { decodePayload } from '../support/decode-payload';
 
 const gunzipAsync = promisify(gunzip);
@@ -29,7 +30,7 @@ describe('walking skeleton', () => {
       environment: 'test',
     });
     const fetchSpy = jest.spyOn(globalThis, 'fetch');
-    const sdk = createSdk(config, { clock, exporter });
+    const sdk = createSdk(config, { clock, exporter, signals: new FakeProcessSignals() });
 
     console.log('hello');
     await sdk.deliver();
@@ -63,7 +64,7 @@ describe('walking skeleton', () => {
     const fetchSpy: jest.SpyInstance = jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 200 }));
-    const sdk = createSdk(config, { clock });
+    const sdk = createSdk(config, { clock, signals: new FakeProcessSignals() });
 
     console.log('hello');
     await sdk.deliver();

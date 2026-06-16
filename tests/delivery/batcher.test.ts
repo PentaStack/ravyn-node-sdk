@@ -43,4 +43,17 @@ describe('Batcher', () => {
 
     expect(onFlush).toHaveBeenCalledTimes(1);
   });
+
+  it('never flushes again after stop', () => {
+    const onFlush = jest.fn();
+    const batcher = new Batcher(2, 5000, onFlush);
+
+    batcher.stop();
+    batcher.add();
+    batcher.add();
+    batcher.add();
+    jest.advanceTimersByTime(5000);
+
+    expect(onFlush).not.toHaveBeenCalled();
+  });
 });

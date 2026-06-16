@@ -10,6 +10,7 @@ describe('resolveConfig transport', () => {
       maxBatchSize: 100,
       flushIntervalMs: 5000,
       maxQueueSize: 10_000,
+      shutdownTimeoutMs: 5000,
       retry: { baseDelayMs: 250, maxDelayMs: 30_000, maxAttempts: 5 },
       breaker: { failureThreshold: 5, cooldownMs: 60_000 },
     });
@@ -22,9 +23,16 @@ describe('resolveConfig transport', () => {
       maxBatchSize: 5,
       flushIntervalMs: 5000,
       maxQueueSize: 10_000,
+      shutdownTimeoutMs: 5000,
       retry: { baseDelayMs: 250, maxDelayMs: 30_000, maxAttempts: 5 },
       breaker: { failureThreshold: 5, cooldownMs: 60_000 },
     });
+  });
+
+  it('overrides shutdownTimeoutMs when provided', () => {
+    const config = resolveConfig({ dsn, transport: { shutdownTimeoutMs: 250 } });
+
+    expect(config.transport.shutdownTimeoutMs).toBe(250);
   });
 
   it('freezes the resolved transport block', () => {

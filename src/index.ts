@@ -22,3 +22,7 @@ export function init(options: SdkOptions): Sdk | undefined {
 export async function flush(): Promise<void> {
   await guardAsync(() => instance?.deliver() ?? Promise.resolve());
 }
+
+export async function shutdown(): Promise<void> {
+  await guardAsync(() => instance?.shutdown() ?? Promise.resolve());
+}
