@@ -2,6 +2,8 @@ import { SdkConfig } from './config';
 import { Dsn } from './dsn';
 import { SdkOptions } from './options';
 import { transportDefaults } from '../constants/transport-defaults';
+import { retryDefaults } from '../constants/retry-defaults';
+import { breakerDefaults } from '../constants/breaker-defaults';
 
 export function resolveConfig(options: SdkOptions): SdkConfig {
   const config: SdkConfig = {
@@ -9,7 +11,12 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     service: options.service ?? 'unknown-service',
     environment: options.environment ?? 'production',
     enabled: options.enabled ?? true,
-    transport: Object.freeze({ ...transportDefaults, ...options.transport }),
+    transport: Object.freeze({
+      ...transportDefaults,
+      ...options.transport,
+      retry: Object.freeze({ ...retryDefaults, ...options.transport?.retry }),
+      breaker: Object.freeze({ ...breakerDefaults, ...options.transport?.breaker }),
+    }),
   };
   return Object.freeze(config);
 }

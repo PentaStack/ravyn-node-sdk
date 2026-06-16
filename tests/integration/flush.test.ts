@@ -80,7 +80,12 @@ describe('flush facade', () => {
 
   it('resolves normally when the export fails', async () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('network down'));
-    initSdk();
+    init({
+      dsn: 'http://key@localhost:9000/1',
+      service: 'checkout',
+      environment: 'test',
+      transport: { retry: { maxAttempts: 0 }, breaker: { failureThreshold: 1 } },
+    });
 
     console.log('hello');
 

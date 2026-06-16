@@ -29,4 +29,17 @@ export class EventQueue {
   get isEmpty(): boolean {
     return this.events.length === 0;
   }
+
+  requeueFront(events: TelemetryEvent[]): void {
+    for (let i = events.length - 1; i >= 0; i--) {
+      const ev = events[i];
+      if (ev !== undefined) {
+        this.events.unshift(ev);
+      }
+    }
+    while (this.events.length > this.maxQueueSize) {
+      this.events.pop();
+      this.dropped += 1;
+    }
+  }
 }

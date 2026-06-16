@@ -5,10 +5,13 @@ import { Envelope } from '../../src/model/envelope';
 import { ExportPayload } from '../../src/delivery/export-payload';
 import { sdkMeta } from '../../src/constants/sdk-meta';
 import { LogRecord } from '../../src/model/log-record';
+import { CircuitBreaker } from '../../src/delivery/circuit-breaker';
 import { Dispatcher } from '../../src/delivery/dispatcher';
 import { EventQueue } from '../../src/delivery/event-queue';
 import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
+import { RetryPolicy } from '../../src/delivery/retry-policy';
 import { FakeClock } from '../support/fake-clock';
+import { FixedRandomness } from '../support/fixed-randomness';
 
 const gunzipAsync = promisify(gunzip);
 
@@ -53,13 +56,18 @@ describe('Compressor', () => {
 
     const exporter = new InMemoryExporter();
     const queue = new EventQueue(100);
+    const clock = new FakeClock(1000);
+    const retryPolicy = new RetryPolicy(new FixedRandomness(0), 0, 0, 0);
+    const breaker = new CircuitBreaker(clock, 100, 60_000);
     const dispatcher = new Dispatcher(
       queue,
       new ThrowingCompressor(),
       exporter,
-      new FakeClock(1000),
+      clock,
       sdkMeta,
-      100
+      100,
+      retryPolicy,
+      breaker
     );
 
     dispatcher.enqueue({

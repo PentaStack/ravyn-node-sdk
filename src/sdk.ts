@@ -3,14 +3,18 @@ import { Sink } from './capture/sink';
 import { SdkConfig } from './config/config';
 import { sdkMeta } from './constants/sdk-meta';
 import { Batcher } from './delivery/batcher';
+import { CircuitBreaker } from './delivery/circuit-breaker';
 import { Compressor } from './delivery/compressor';
 import { Dispatcher } from './delivery/dispatcher';
 import { EventQueue } from './delivery/event-queue';
 import { Exporter } from './delivery/exporter';
 import { HttpExporter } from './delivery/http-exporter';
+import { RetryPolicy } from './delivery/retry-policy';
 import { Clock } from './foundation/clock';
 import { guard, guardAsync } from './foundation/guard';
+import { Randomness } from './foundation/randomness';
 import { SystemClock } from './foundation/system-clock';
+import { SystemRandomness } from './foundation/system-randomness';
 import { TelemetryEvent } from './model/telemetry-event';
 import { Pipeline } from './processing/pipeline';
 
@@ -37,26 +41,38 @@ export class Sdk implements Sink {
 
 export function createSdk(
   config: SdkConfig,
-  dependencies: { clock?: Clock; exporter?: Exporter } = {}
+  dependencies: { clock?: Clock; exporter?: Exporter; randomness?: Randomness } = {}
 ): Sdk {
   const clock = dependencies.clock ?? new SystemClock();
   const exporter = dependencies.exporter ?? new HttpExporter(config.dsn);
-  const { maxBatchSize, flushIntervalMs, maxQueueSize } = config.transport;
+  const randomness = dependencies.randomness ?? new SystemRandomness();
+  const { maxBatchSize, flushIntervalMs, maxQueueSize, retry, breaker } = config.transport;
   const queue = new EventQueue(maxQueueSize);
   const compressor = new Compressor();
-  const dispatcher = new Dispatcher(queue, compressor, exporter, clock, sdkMeta, maxBatchSize);
+  const retryPolicy = new RetryPolicy(
+    randomness,
+    retry.baseDelayMs,
+    retry.maxDelayMs,
+    retry.maxAttempts
+  );
+  const circuitBreaker = new CircuitBreaker(clock, breaker.failureThreshold, breaker.cooldownMs);
+  const dispatcher = new Dispatcher(
+    queue,
+    compressor,
+    exporter,
+    clock,
+    sdkMeta,
+    maxBatchSize,
+    retryPolicy,
+    circuitBreaker
+  );
   const batcher = new Batcher(maxBatchSize, flushIntervalMs, () => {
     void dispatcher.flushBatch();
   });
   dispatcher.bindBatcher(batcher);
   const pipeline = new Pipeline([]);
   const sdk = new Sdk(pipeline, dispatcher);
-  const source = new ConsoleSource(
-    sdk,
-    clock,
-    config.service,
-    config.environment
-  );
+  const source = new ConsoleSource(sdk, clock, config.service, config.environment);
   source.install();
   return sdk;
 }

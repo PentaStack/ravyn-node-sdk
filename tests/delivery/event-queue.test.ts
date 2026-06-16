@@ -30,4 +30,22 @@ describe('EventQueue', () => {
     expect(queue.dequeueBatch(10)).toEqual([event(2), event(3)]);
     expect(queue.isEmpty).toBe(true);
   });
+
+  it('requeueFront prepends events in original order', () => {
+    const queue = new EventQueue(10);
+    queue.enqueue(event(3));
+    queue.requeueFront([event(1), event(2)]);
+    const batch = queue.dequeueBatch(3);
+    expect(batch.map((e) => e.timestamp)).toEqual([1, 2, 3]);
+  });
+
+  it('requeueFront drops newest events on overflow, counting them', () => {
+    const queue = new EventQueue(3);
+    queue.enqueue(event(3));
+    queue.enqueue(event(4));
+    queue.requeueFront([event(1), event(2)]);
+    expect(queue.droppedCount).toBe(1);
+    const batch = queue.dequeueBatch(3);
+    expect(batch.map((e) => e.timestamp)).toEqual([1, 2, 3]);
+  });
 });
