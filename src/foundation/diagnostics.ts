@@ -15,6 +15,13 @@ export class Diagnostics {
     this.write(this.redact(`[pentastack] ${this.describe(error)}\n`));
   }
 
+  warn(message: string): void {
+    if (!this.enabled) {
+      return;
+    }
+    this.write(this.redact(`[pentastack] ${message}\n`));
+  }
+
   get errorCount(): number {
     return this.count;
   }

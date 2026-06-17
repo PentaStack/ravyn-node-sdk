@@ -1,6 +1,6 @@
 import { Lifecycle } from '../../src/foundation/lifecycle';
 import { FakeProcessSignals } from '../support/fake-process-signals';
-import { testDiagnostics } from '../support/test-diagnostics';
+import { testDiagnostics } from '../support/fake-diagnostics';
 
 const SIGNALS: NodeJS.Signals[] = ['SIGTERM', 'SIGINT'];
 

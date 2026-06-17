@@ -1,7 +1,13 @@
 import { ConsoleSource } from './capture/sources/console-source';
+import { PinoSource } from './capture/sources/pino-source';
+import { StdoutSource } from './capture/sources/stdout-source';
+import { WinstonSource } from './capture/sources/winston-source';
+import { WriteGuard } from './capture/write-guard';
+import { LogSource } from './capture/log-source';
 import { GlobalErrorHooks } from './capture/errors/global-error-hooks';
 import { toErrorEvent } from './capture/errors/to-error-event';
 import { Sink } from './capture/sink';
+import { detectEarlyLoad } from './foundation/load-order-guard';
 import { SdkConfig } from './config/config';
 import { sdkMeta } from './constants/sdk-meta';
 import { Batcher } from './delivery/batcher';
@@ -31,6 +37,8 @@ import { Pipeline } from './processing/pipeline';
 
 export class Sdk implements Sink {
   private lifecycle: Lifecycle | undefined;
+  private pinoSource: PinoSource | undefined;
+  private winstonSource: WinstonSource | undefined;
 
   constructor(
     private readonly pipeline: Pipeline,
@@ -42,6 +50,19 @@ export class Sdk implements Sink {
 
   bindLifecycle(lifecycle: Lifecycle): void {
     this.lifecycle = lifecycle;
+  }
+
+  bindSources(pinoSource: PinoSource | undefined, winstonSource: WinstonSource | undefined): void {
+    this.pinoSource = pinoSource;
+    this.winstonSource = winstonSource;
+  }
+
+  getPinoDestination(): PinoSource | undefined {
+    return this.pinoSource;
+  }
+
+  getWinstonTransport(): WinstonSource | undefined {
+    return this.winstonSource;
   }
 
   captureException(error: unknown): void {
@@ -79,6 +100,40 @@ export class Sdk implements Sink {
   }
 }
 
+interface WinstonModule {
+  add(transport: WinstonSource): unknown;
+  remove(transport: WinstonSource): unknown;
+}
+
+function isWinstonModule(value: unknown): value is WinstonModule {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (!('add' in value) || !('remove' in value)) {
+    return false;
+  }
+  const candidate: { add?: unknown } = value;
+  return typeof candidate.add === 'function';
+}
+
+function loadWinston(): WinstonModule | undefined {
+  if (typeof require === 'undefined') {
+    return undefined;
+  }
+  return guard(() => {
+    const loaded: unknown = require('winston');
+    return isWinstonModule(loaded) ? loaded : undefined;
+  });
+}
+
+function hasModule(cache: Record<string, unknown> | undefined, pattern: RegExp): boolean {
+  return cache !== undefined && Object.keys(cache).some((key) => pattern.test(key));
+}
+
+function isPresent<T>(value: T | undefined): value is T {
+  return value !== undefined;
+}
+
 export function createSdk(
   config: SdkConfig,
   dependencies: {
@@ -104,6 +159,9 @@ export function createSdk(
       config.dsn.publicKey,
       config.dsn.endpoint,
     ]);
+  const requireCache: Record<string, unknown> | undefined =
+    typeof require !== 'undefined' ? require.cache : undefined;
+  detectEarlyLoad(requireCache, diagnostics);
   const { maxBatchSize, flushIntervalMs, maxQueueSize, shutdownTimeoutMs, retry, breaker } =
     config.transport;
   const queue = new EventQueue(maxQueueSize);
@@ -133,8 +191,28 @@ export function createSdk(
   const pipeline = new Pipeline([]);
   const context: EventContext = { service: config.service, environment: config.environment };
   const sdk = new Sdk(pipeline, dispatcher, diagnostics, clock, context);
-  const source = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics);
-  source.install();
+  const writeGuard: WriteGuard = { active: false };
+  const consoleSource = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics, writeGuard);
+  consoleSource.install();
+  const pinoSource = hasModule(requireCache, /[/\\]pino[/\\]/)
+    ? new PinoSource(sdk, clock, config.service, config.environment, diagnostics)
+    : undefined;
+  const winstonSource = hasModule(requireCache, /[/\\]winston[/\\]/)
+    ? new WinstonSource(sdk, clock, config.service, config.environment, diagnostics)
+    : undefined;
+  pinoSource?.install();
+  winstonSource?.install();
+  sdk.bindSources(pinoSource, winstonSource);
+  if (winstonSource !== undefined) {
+    const winstonModule = loadWinston();
+    guard(
+      () => winstonModule?.add(winstonSource),
+      (fault) => diagnostics.record(fault)
+    );
+  }
+  const stdoutSource = new StdoutSource(sdk, clock, config.service, config.environment, diagnostics, writeGuard);
+  stdoutSource.install();
+  const sources: LogSource[] = [consoleSource, pinoSource, winstonSource, stdoutSource].filter(isPresent);
   const hooks = new GlobalErrorHooks(
     sdk,
     clock,
@@ -150,7 +228,16 @@ export function createSdk(
     registrar,
     () => dispatcher.drainForShutdown(),
     shutdownTimeoutMs,
-    () => source.dispose(),
+    () => {
+      for (const s of sources) s.dispose();
+      if (winstonSource !== undefined) {
+        const winstonModule = loadWinston();
+        guard(
+          () => winstonModule?.remove(winstonSource),
+          (fault) => diagnostics.record(fault)
+        );
+      }
+    },
     () => batcher.stop(),
     diagnostics
   );

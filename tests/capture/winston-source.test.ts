@@ -1,0 +1,36 @@
+import { Sink } from '../../src/capture/sink';
+import { WinstonSource } from '../../src/capture/sources/winston-source';
+import { LogRecord } from '../../src/model/log-record';
+import { FakeClock } from '../support/fake-clock';
+import { FakeSink } from '../support/fake-sink';
+import { TestDiagnostics } from '../support/test-diagnostics';
+
+it('maps message and strips level/splat/symbols, always calling callback', () => {
+  const sink = new FakeSink();
+  const source = new WinstonSource(sink, new FakeClock(555), 'checkout', 'prod', new TestDiagnostics());
+  source.install();
+  let called = false;
+  source.log(
+    { message: 'order placed', level: 'info', splat: [1, 2], orderId: 'o-9', [Symbol.for('level')]: 'info' },
+    () => { called = true; }
+  );
+  expect(called).toBe(true);
+  expect(sink.events).toHaveLength(1);
+  expect(sink.events[0]).toMatchObject({ kind: 'log', source: 'winston', timestamp: 555, message: 'order placed' });
+  const attributes = (sink.events[0] as LogRecord).attributes ?? {};
+  expect(attributes).toEqual({ orderId: 'o-9' });
+  expect(attributes).not.toHaveProperty('level');
+  expect(attributes).not.toHaveProperty('splat');
+  expect(Object.getOwnPropertySymbols(attributes)).toHaveLength(0);
+});
+
+it('calls the callback even when the sink throws', () => {
+  const diagnostics = new TestDiagnostics();
+  const throwingSink: Sink = { emit: () => { throw new Error('boom'); } };
+  const source = new WinstonSource(throwingSink, new FakeClock(0), 'c', 't', diagnostics);
+  source.install();
+  let called = false;
+  source.log({ message: 'x', level: 'info' }, () => { called = true; });
+  expect(called).toBe(true);
+  expect(diagnostics.errorCount).toBe(1);
+});

@@ -11,7 +11,7 @@ import { TelemetryEvent } from '../../src/model/telemetry-event';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
 import { decodePayload } from '../support/decode-payload';
-import { testDiagnostics } from '../support/test-diagnostics';
+import { testDiagnostics } from '../support/fake-diagnostics';
 
 function event(timestamp: number): TelemetryEvent {
   return {

@@ -422,6 +422,12 @@ graph LR
 - **Load-order guard.** `init()` inspects `require.cache` for already-loaded known loggers
   and, if found, emits a loud `Diagnostics` warning — because a logger constructed before
   the patch may have cached the original `stdout.write`.
+- **`WriteGuard` — source coordination.** `ConsoleSource` and `StdoutSource` share a single
+  `WriteGuard` instance (injected by `createSdk`) to prevent double-capture: `ConsoleSource`
+  sets the guard's `active` flag in a `try/finally` around its passthrough write;
+  `StdoutSource` skips capture while the flag is set. This seals the loophole where
+  `console.log('x')` would otherwise emit once as `source:'console'` and again as
+  `source:'stdout'` (because `console.log` writes through `process.stdout.write` internally).
 
 ### Error capture
 

@@ -1,47 +1,60 @@
+import { guard } from '../../foundation/guard';
 import { Clock } from '../../foundation/clock';
 import { Diagnostics } from '../../foundation/diagnostics';
-import { guard } from '../../foundation/guard';
 import { LogRecord } from '../../model/log-record';
-import { LogSource } from '../log-source';
 import { Sink } from '../sink';
+import { WriteGuard } from '../write-guard';
+import { BaseLogSource } from '../base-log-source';
 
-export class ConsoleSource implements LogSource {
+export class ConsoleSource extends BaseLogSource {
   readonly name = 'console';
-  private original: typeof console.log | undefined;
+  private original!: typeof console.log;
+  private readonly writeGuard: WriteGuard | undefined;
 
   constructor(
-    private readonly sink: Sink,
-    private readonly clock: Clock,
-    private readonly service: string,
-    private readonly environment: string,
-    private readonly diagnostics: Diagnostics
-  ) {}
+    sink: Sink,
+    clock: Clock,
+    service: string,
+    environment: string,
+    diagnostics: Diagnostics,
+    writeGuard?: WriteGuard
+  ) {
+    super(sink, clock, service, environment, diagnostics);
+    this.writeGuard = writeGuard;
+  }
 
-  install(): void {
-    const original = console.log.bind(console);
-    this.original = original;
+  protected doInstall(): void {
+    this.original = console.log.bind(console);
     console.log = (...parts: unknown[]): void => {
       guard(
         () => this.sink.emit(this.toLogRecord(parts)),
         (error) => this.diagnostics.record(error)
       );
-      original(...parts);
+      if (this.writeGuard !== undefined) {
+        this.writeGuard.active = true;
+      }
+      try {
+        this.original(...parts);
+      } finally {
+        if (this.writeGuard !== undefined) {
+          this.writeGuard.active = false;
+        }
+      }
     };
   }
 
-  dispose(): void {
-    if (this.original) {
-      console.log = this.original;
-      this.original = undefined;
-    }
+  protected doDispose(): void {
+    console.log = this.original;
   }
 
   private toLogRecord(parts: unknown[]): LogRecord {
-    return {
+    return Object.freeze({
       kind: 'log',
+      source: this.name,
       timestamp: this.clock.now(),
       message: parts.map((part) => String(part)).join(' '),
+      attributes: undefined,
       context: { service: this.service, environment: this.environment },
-    };
+    });
   }
 }

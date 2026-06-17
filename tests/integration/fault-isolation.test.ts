@@ -20,7 +20,7 @@ import { LogRecord } from '../../src/model/log-record';
 import { FakeProcessSignals } from '../support/fake-process-signals';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
-import { testDiagnostics } from '../support/test-diagnostics';
+import { testDiagnostics } from '../support/fake-diagnostics';
 
 const DSN = 'http://supersecretpublickey@localhost:9000/1';
 
@@ -46,6 +46,7 @@ class ThrowingExporter implements Exporter {
 function logRecord(): LogRecord {
   return {
     kind: 'log',
+    source: 'console',
     timestamp: 0,
     message: 'hello',
     context: { service: 'checkout', environment: 'test' },

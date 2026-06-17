@@ -12,12 +12,13 @@ import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 import { RetryPolicy } from '../../src/delivery/retry-policy';
 import { FakeClock } from '../support/fake-clock';
 import { FixedRandomness } from '../support/fixed-randomness';
-import { testDiagnostics } from '../support/test-diagnostics';
+import { testDiagnostics } from '../support/fake-diagnostics';
 
 const gunzipAsync = promisify(gunzip);
 
 const record: LogRecord = {
   kind: 'log',
+  source: 'console',
   timestamp: 1000,
   message: 'hello',
   context: { service: 'checkout', environment: 'test' },

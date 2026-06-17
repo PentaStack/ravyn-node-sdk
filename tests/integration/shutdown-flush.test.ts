@@ -49,12 +49,14 @@ describe('graceful shutdown on signal', () => {
       events: [
         {
           kind: 'log',
+          source: 'console',
           timestamp: 1000,
           message: 'one',
           context: { service: 'checkout', environment: 'test' },
         },
         {
           kind: 'log',
+          source: 'console',
           timestamp: 1000,
           message: 'two',
           context: { service: 'checkout', environment: 'test' },

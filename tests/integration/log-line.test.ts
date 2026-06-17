@@ -45,6 +45,7 @@ describe('walking skeleton', () => {
       events: [
         {
           kind: 'log',
+          source: 'console',
           timestamp: 1000,
           message: 'hello',
           context: { service: 'checkout', environment: 'test' },
@@ -84,6 +85,7 @@ describe('walking skeleton', () => {
       events: [
         {
           kind: 'log',
+          source: 'console',
           timestamp: 1000,
           message: 'hello',
           context: { service: 'checkout', environment: 'test' },
