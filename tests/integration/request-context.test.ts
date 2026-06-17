@@ -1,5 +1,6 @@
 import express from 'express';
 import request from 'supertest';
+import { context, trace } from '@opentelemetry/api';
 import { resolveConfig } from '../../src/config/resolve-config';
 import { createSdk } from '../../src/sdk';
 import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
@@ -41,6 +42,7 @@ describe('request-context E2E', () => {
     console.log = originalConsoleLog;
     process.stdout.write = originalStdoutWrite;
     jest.restoreAllMocks();
+    trace.disable();
   });
 
   it('correlates a log and an error from the same request under one traceId', async () => {
@@ -57,11 +59,16 @@ describe('request-context E2E', () => {
         processExit: new FakeProcessExit(),
       }
     );
-    const integration = new ExpressIntegration(new FixedRandomness(1));
+    const integration = new ExpressIntegration();
     integration.setup(sdk);
 
+    const tracer = trace.getTracer('test');
     const app = express();
-    app.use(integration.middleware());
+    app.use((_req, res, next) => {
+      const span = tracer.startSpan('req');
+      res.on('finish', () => span.end());
+      context.with(trace.setSpan(context.active(), span), next);
+    });
     app.get('/', () => {
       console.log('hello');
       throw new Error('boom');
@@ -72,7 +79,7 @@ describe('request-context E2E', () => {
     });
 
     await request(app).get('/');
-    await sdk.deliver();
+    await sdk.shutdown();
 
     const decoded = await Promise.all(exporter.payloads.map((p) => decodePayload(p)));
     const events = decoded.filter(isDecodedEnvelope).flatMap((d) => d.events);
@@ -88,6 +95,5 @@ describe('request-context E2E', () => {
     expect(logTrace).not.toMatch(/^0{32}$/);
 
     integration.teardown();
-    await sdk.shutdown();
   });
 });

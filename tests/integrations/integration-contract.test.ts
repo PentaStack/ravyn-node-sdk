@@ -55,5 +55,5 @@ export function describeIntegrationContract(name: string, factory: () => Integra
 }
 
 describe('ExpressIntegration', () => {
-  describeIntegrationContract('ExpressIntegration', () => new ExpressIntegration(new FixedRandomness(1)));
+  describeIntegrationContract('ExpressIntegration', () => new ExpressIntegration());
 });

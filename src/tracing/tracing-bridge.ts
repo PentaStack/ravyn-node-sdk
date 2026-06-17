@@ -9,12 +9,16 @@ import {
   SEMRESATTRS_SERVICE_NAME,
   SEMRESATTRS_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
+import { registerInstrumentations } from '@opentelemetry/instrumentation';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
 import { SdkConfig } from '../config/config';
 import { Dispatcher } from '../delivery/dispatcher';
 import { OtelSpanExporter } from './otel-span-exporter';
 
 export class TracingBridge {
   private provider: NodeTracerProvider | undefined;
+  private unregister: (() => void) | undefined;
 
   constructor(
     private readonly dispatcher: Dispatcher,
@@ -38,9 +42,15 @@ export class TracingBridge {
       ],
     });
     this.provider.register();
+    this.unregister = registerInstrumentations({
+      instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation()],
+      tracerProvider: this.provider,
+    });
   }
 
   teardown(): Promise<void> {
+    this.unregister?.();
+    this.unregister = undefined;
     return this.provider?.shutdown() ?? Promise.resolve();
   }
 }

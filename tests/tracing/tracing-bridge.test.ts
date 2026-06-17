@@ -28,6 +28,14 @@ describe('TracingBridge', () => {
     bridge.setup();
     await expect(bridge.teardown()).resolves.toBeUndefined();
   });
+
+  it('unregisters instrumentations on teardown and stays idempotent', async () => {
+    const { dispatcher } = recordingDispatcher();
+    const bridge = new TracingBridge(dispatcher, config);
+    bridge.setup();
+    await expect(bridge.teardown()).resolves.toBeUndefined();
+    await expect(bridge.teardown()).resolves.toBeUndefined();
+  });
 });
 
 describe('TracingBridge sampling', () => {
