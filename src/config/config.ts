@@ -9,4 +9,5 @@ export interface SdkConfig {
   enabled: boolean;
   debug: boolean;
   transport: TransportConfig;
+  sampling?: { traces?: number };
 }

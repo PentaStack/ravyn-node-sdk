@@ -8,4 +8,5 @@ export interface SdkOptions {
   enabled?: boolean;
   debug?: boolean;
   transport?: TransportOptions;
+  sampling?: { traces?: number };
 }

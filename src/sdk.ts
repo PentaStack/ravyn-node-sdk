@@ -37,6 +37,7 @@ import { EventContext } from './model/event-context';
 import { TelemetryEvent } from './model/telemetry-event';
 import { Pipeline } from './processing/pipeline';
 import { ContextAccessor } from './tracing/context-accessor';
+import { TracingBridge } from './tracing/tracing-bridge';
 import { ContextEnricher } from './processing/context-enricher';
 
 export class Sdk implements Sink {
@@ -204,6 +205,8 @@ export function createSdk(
   const sdk = new Sdk(pipeline, dispatcher, diagnostics, clock, context);
   const writeGuard: WriteGuard = { active: false };
   otelContext.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+  const tracingBridge = new TracingBridge(dispatcher, config);
+  tracingBridge.setup();
   const consoleSource = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics, writeGuard);
   consoleSource.install();
   const pinoSource = hasModule(requireCache, /[/\\]pino[/\\]/)
@@ -238,7 +241,10 @@ export function createSdk(
   const lifecycle = new Lifecycle(
     ['SIGTERM', 'SIGINT'],
     registrar,
-    () => dispatcher.drainForShutdown(),
+    async () => {
+      await tracingBridge.teardown();
+      await dispatcher.drainForShutdown();
+    },
     shutdownTimeoutMs,
     () => {
       for (const s of sources) s.dispose();
