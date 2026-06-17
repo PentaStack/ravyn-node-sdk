@@ -1,3 +1,5 @@
+import { context as otelContext } from '@opentelemetry/api';
+import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { ConsoleSource } from './capture/sources/console-source';
 import { PinoSource } from './capture/sources/pino-source';
 import { StdoutSource } from './capture/sources/stdout-source';
@@ -34,6 +36,8 @@ import { SystemRandomness } from './foundation/system-randomness';
 import { EventContext } from './model/event-context';
 import { TelemetryEvent } from './model/telemetry-event';
 import { Pipeline } from './processing/pipeline';
+import { ContextAccessor } from './tracing/context-accessor';
+import { ContextEnricher } from './processing/context-enricher';
 
 export class Sdk implements Sink {
   private lifecycle: Lifecycle | undefined;
@@ -188,10 +192,18 @@ export function createSdk(
     void dispatcher.flushBatch();
   });
   dispatcher.bindBatcher(batcher);
-  const pipeline = new Pipeline([]);
+  const contextAccessor = new ContextAccessor();
+  const contextEnricher = new ContextEnricher(
+    contextAccessor,
+    config.service,
+    config.environment,
+    config.release
+  );
+  const pipeline = new Pipeline([contextEnricher]);
   const context: EventContext = { service: config.service, environment: config.environment };
   const sdk = new Sdk(pipeline, dispatcher, diagnostics, clock, context);
   const writeGuard: WriteGuard = { active: false };
+  otelContext.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   const consoleSource = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics, writeGuard);
   consoleSource.install();
   const pinoSource = hasModule(requireCache, /[/\\]pino[/\\]/)

@@ -3,6 +3,7 @@ module.exports = {
   roots: ['<rootDir>/tests'],
   testMatch: ['**/*.test.ts'],
   moduleFileExtensions: ['ts', 'js', 'json'],
+  setupFiles: ['reflect-metadata'],
   transform: {
     '^.+\\.ts$': [
       'ts-jest',
@@ -13,6 +14,7 @@ module.exports = {
           esModuleInterop: true,
           isolatedModules: true,
           noEmit: false,
+          experimentalDecorators: true,
         },
       },
     ],

@@ -6,4 +6,8 @@ export class FixedRandomness implements Randomness {
   next(): number {
     return this.value;
   }
+
+  bytes(count: number): Buffer {
+    return Buffer.alloc(count, this.value);
+  }
 }

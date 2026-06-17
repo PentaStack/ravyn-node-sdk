@@ -10,6 +10,7 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     dsn: new Dsn(options.dsn),
     service: options.service ?? 'unknown-service',
     environment: options.environment ?? 'production',
+    ...(options.release !== undefined && { release: options.release }),
     enabled: options.enabled ?? true,
     debug: options.debug ?? false,
     transport: Object.freeze({

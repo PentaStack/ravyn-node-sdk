@@ -5,6 +5,7 @@ export interface SdkConfig {
   dsn: Dsn;
   service: string;
   environment: string;
+  release?: string;
   enabled: boolean;
   debug: boolean;
   transport: TransportConfig;
