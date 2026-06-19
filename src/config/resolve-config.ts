@@ -4,6 +4,7 @@ import { SdkOptions } from './options';
 import { transportDefaults } from '../constants/transport-defaults';
 import { retryDefaults } from '../constants/retry-defaults';
 import { breakerDefaults } from '../constants/breaker-defaults';
+import { redactionDefaults } from '../constants/redaction-defaults';
 
 export function resolveConfig(options: SdkOptions): SdkConfig {
   const config: SdkConfig = {
@@ -15,6 +16,11 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     ...(options.metrics !== undefined && { metrics: options.metrics }),
     enabled: options.enabled ?? true,
     debug: options.debug ?? false,
+    redact: Object.freeze(
+      options.pii?.redactDefaults === false
+        ? [...(options.pii?.fields ?? [])]
+        : [...redactionDefaults, ...(options.pii?.fields ?? [])]
+    ),
     transport: Object.freeze({
       ...transportDefaults,
       ...options.transport,

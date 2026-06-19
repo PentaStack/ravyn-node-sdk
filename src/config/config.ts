@@ -13,4 +13,5 @@ export interface SdkConfig {
   transport: TransportConfig;
   sampling?: SamplingOptions;
   metrics?: MetricsOptions;
+  redact: readonly string[];
 }

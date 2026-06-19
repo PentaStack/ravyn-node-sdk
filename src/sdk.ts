@@ -39,6 +39,7 @@ import { Pipeline } from './processing/pipeline';
 import { ContextAccessor } from './tracing/context-accessor';
 import { TracingBridge } from './tracing/tracing-bridge';
 import { ContextEnricher } from './processing/context-enricher';
+import { PiiRedactor } from './processing/pii-redactor';
 
 export class Sdk implements Sink {
   private lifecycle: Lifecycle | undefined;
@@ -200,7 +201,7 @@ export function createSdk(
     config.environment,
     config.release
   );
-  const pipeline = new Pipeline([contextEnricher]);
+  const pipeline = new Pipeline([contextEnricher, new PiiRedactor(config.redact)]);
   const context: EventContext = { service: config.service, environment: config.environment };
   const sdk = new Sdk(pipeline, dispatcher, diagnostics, clock, context);
   const writeGuard: WriteGuard = { active: false };

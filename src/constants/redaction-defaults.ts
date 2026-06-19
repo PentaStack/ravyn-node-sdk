@@ -1,0 +1,15 @@
+export const redactionDefaults: readonly string[] = Object.freeze([
+  'password',
+  'passwd',
+  'token',
+  'access-token',
+  'refresh-token',
+  'secret',
+  'client-secret',
+  'authorization',
+  'cookie',
+  'set-cookie',
+  'apikey',
+  'api-key',
+  'x-api-key',
+]);
