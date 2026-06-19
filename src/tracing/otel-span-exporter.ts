@@ -1,8 +1,8 @@
-import { HrTime } from '@opentelemetry/api';
 import { ExportResult, ExportResultCode } from '@opentelemetry/core';
 import { ReadableSpan, SpanExporter } from '@opentelemetry/sdk-trace-base';
 import { SdkConfig } from '../config/config';
 import { Dispatcher } from '../delivery/dispatcher';
+import { hrTimeToMs } from '../foundation/hr-time-to-ms';
 import { EventContext } from '../model/event-context';
 import { SpanRecord, SpanStatus } from '../model/span-record';
 
@@ -12,7 +12,10 @@ export class OtelSpanExporter implements SpanExporter {
     private readonly config: SdkConfig
   ) {}
 
-  export(spans: ReadableSpan[], resultCallback: (result: ExportResult) => void): void {
+  export(
+    spans: ReadableSpan[],
+    resultCallback: (result: ExportResult) => void
+  ): void {
     try {
       for (const span of spans) {
         this.dispatcher.enqueue(this.toSpanRecord(span));
@@ -36,11 +39,15 @@ export class OtelSpanExporter implements SpanExporter {
       environment: this.config.environment,
       traceId,
       spanId,
-      ...(this.config.release !== undefined && { release: this.config.release }),
+      ...(this.config.release !== undefined && {
+        release: this.config.release,
+      }),
     });
     const status: SpanStatus = Object.freeze({
       code: span.status.code,
-      ...(span.status.message !== undefined && { message: span.status.message }),
+      ...(span.status.message !== undefined && {
+        message: span.status.message,
+      }),
     });
     const parentSpanId = span.parentSpanContext?.spanId;
     return Object.freeze({
@@ -56,8 +63,4 @@ export class OtelSpanExporter implements SpanExporter {
       attributes: span.attributes,
     });
   }
-}
-
-function hrTimeToMs([seconds, nanoseconds]: HrTime): number {
-  return seconds * 1000 + nanoseconds / 1_000_000;
 }

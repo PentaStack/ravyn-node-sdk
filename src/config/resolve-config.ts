@@ -12,13 +12,17 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     environment: options.environment ?? 'production',
     ...(options.release !== undefined && { release: options.release }),
     ...(options.sampling !== undefined && { sampling: options.sampling }),
+    ...(options.metrics !== undefined && { metrics: options.metrics }),
     enabled: options.enabled ?? true,
     debug: options.debug ?? false,
     transport: Object.freeze({
       ...transportDefaults,
       ...options.transport,
       retry: Object.freeze({ ...retryDefaults, ...options.transport?.retry }),
-      breaker: Object.freeze({ ...breakerDefaults, ...options.transport?.breaker }),
+      breaker: Object.freeze({
+        ...breakerDefaults,
+        ...options.transport?.breaker,
+      }),
     }),
   };
   return Object.freeze(config);

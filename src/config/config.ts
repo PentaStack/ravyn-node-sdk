@@ -1,4 +1,6 @@
 import { Dsn } from './dsn';
+import { MetricsOptions } from './metrics-options';
+import { SamplingOptions } from './sampling-options';
 import { TransportConfig } from './transport-config';
 
 export interface SdkConfig {
@@ -9,5 +11,6 @@ export interface SdkConfig {
   enabled: boolean;
   debug: boolean;
   transport: TransportConfig;
-  sampling?: { traces?: number };
+  sampling?: SamplingOptions;
+  metrics?: MetricsOptions;
 }

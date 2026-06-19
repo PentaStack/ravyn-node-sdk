@@ -1,3 +1,5 @@
+import { MetricsOptions } from './metrics-options';
+import { SamplingOptions } from './sampling-options';
 import { TransportOptions } from './transport-options';
 
 export interface SdkOptions {
@@ -8,5 +10,6 @@ export interface SdkOptions {
   enabled?: boolean;
   debug?: boolean;
   transport?: TransportOptions;
-  sampling?: { traces?: number };
+  sampling?: SamplingOptions;
+  metrics?: MetricsOptions;
 }
