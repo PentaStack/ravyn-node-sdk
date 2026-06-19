@@ -16,6 +16,7 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     ...(options.release !== undefined && { release: options.release }),
     ...(options.sampling !== undefined && { sampling: options.sampling }),
     ...(options.metrics !== undefined && { metrics: options.metrics }),
+    sampleRate: options.sampling?.rate ?? 1,
     enabled: options.enabled ?? true,
     debug: options.debug ?? false,
     redact: Object.freeze(

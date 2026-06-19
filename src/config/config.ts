@@ -12,6 +12,7 @@ export interface SdkConfig {
   debug: boolean;
   transport: TransportConfig;
   sampling?: SamplingOptions;
+  sampleRate: number;
   metrics?: MetricsOptions;
   redact: readonly string[];
 }
