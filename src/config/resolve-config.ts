@@ -5,8 +5,10 @@ import { transportDefaults } from '../constants/transport-defaults';
 import { retryDefaults } from '../constants/retry-defaults';
 import { breakerDefaults } from '../constants/breaker-defaults';
 import { redactionDefaults } from '../constants/redaction-defaults';
+import { validateOptions } from './validate-options';
 
 export function resolveConfig(options: SdkOptions): SdkConfig {
+  validateOptions(options);
   const config: SdkConfig = {
     dsn: new Dsn(options.dsn),
     service: options.service ?? 'unknown-service',

@@ -17,6 +17,10 @@ describe('Dsn', () => {
     );
   });
 
+  it('allows http for the ::1 loopback host', () => {
+    expect(new Dsn('http://key@[::1]:9000/1').endpoint).toBe('http://[::1]:9000');
+  });
+
   it('rejects http for non-loopback hosts', () => {
     expect(() => new Dsn('http://key@ingest.pentastack.io/1')).toThrow(
       ConfigError

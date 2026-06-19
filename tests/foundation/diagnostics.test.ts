@@ -42,4 +42,18 @@ describe('Diagnostics', () => {
     expect(line).not.toContain(endpoint);
     expect(line).toContain('[REDACTED]');
   });
+
+  it('never leaks the dsn or public key through warn', () => {
+    const write = jest.fn();
+    const publicKey = 'supersecretpublickey';
+    const endpoint = 'https://ingest.pentastack.io';
+    const diagnostics = new Diagnostics(true, write, [publicKey, endpoint]);
+
+    diagnostics.warn(`retry to ${endpoint}/1 with ${publicKey}`);
+
+    const line: string = write.mock.calls[0][0];
+    expect(line).not.toContain(publicKey);
+    expect(line).not.toContain(endpoint);
+    expect(line).toContain('[REDACTED]');
+  });
 });
