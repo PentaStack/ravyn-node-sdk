@@ -16,7 +16,7 @@ it('maps message and strips level/splat/symbols, always calling callback', () =>
   );
   expect(called).toBe(true);
   expect(sink.events).toHaveLength(1);
-  expect(sink.events[0]).toMatchObject({ kind: 'log', source: 'winston', timestamp: 555, message: 'order placed' });
+  expect(sink.events[0]).toMatchObject({ kind: 'log', source: 'winston', level: 'info', timestamp: 555, message: 'order placed' });
   const attributes = (sink.events[0] as LogRecord).attributes ?? {};
   expect(attributes).toEqual({ orderId: 'o-9' });
   expect(attributes).not.toHaveProperty('level');
@@ -33,4 +33,18 @@ it('calls the callback even when the sink throws', () => {
   source.log({ message: 'x', level: 'info' }, () => { called = true; });
   expect(called).toBe(true);
   expect(diagnostics.errorCount).toBe(1);
+});
+
+it('maps winston level names to severity', () => {
+  const sink = new FakeSink();
+  const source = new WinstonSource(sink, new FakeClock(0), 'c', 't', new TestDiagnostics());
+  source.install();
+  source.log({ message: 'a', level: 'warn' }, () => undefined);
+  source.log({ message: 'b', level: 'silly' }, () => undefined);
+  source.log({ message: 'c', level: 'http' }, () => undefined);
+  source.log({ message: 'd', level: 'custom' }, () => undefined);
+  expect((sink.events[0] as LogRecord).level).toBe('warn');
+  expect((sink.events[1] as LogRecord).level).toBe('trace');
+  expect((sink.events[2] as LogRecord).level).toBe('debug');
+  expect((sink.events[3] as LogRecord).level).toBe('info');
 });

@@ -43,6 +43,7 @@ describe('flush facade', () => {
         {
           kind: 'log',
           source: 'console',
+          level: 'info',
           timestamp: expect.any(Number),
           message: 'hello',
           context: { service: 'checkout', environment: 'test' },

@@ -5,6 +5,7 @@ import { guard } from '../../foundation/guard';
 import { LogRecord } from '../../model/log-record';
 import { LogSource } from '../log-source';
 import { Sink } from '../sink';
+import { levelFromWinstonName } from './winston-level';
 
 export class WinstonSource extends Transport implements LogSource {
   readonly name = 'winston';
@@ -45,13 +46,14 @@ export class WinstonSource extends Transport implements LogSource {
   }
 
   private toLogRecord(info: Record<string, unknown>): LogRecord {
-    const { message, level: _level, splat: _splat, ...rest } = info;
+    const { message, level, splat: _splat, ...rest } = info;
     const stringEntries = Object.entries(rest);
     const attributes: Record<string, unknown> | undefined =
       stringEntries.length > 0 ? Object.fromEntries(stringEntries) : undefined;
     return Object.freeze({
       kind: 'log',
       source: this.name,
+      level: levelFromWinstonName(typeof level === 'string' ? level : 'info'),
       timestamp: this.clock.now(),
       message: typeof message === 'string' ? message : String(message ?? ''),
       attributes,

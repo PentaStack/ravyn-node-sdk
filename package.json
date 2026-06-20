@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "build": "tsup",
-    "dev": "npx tsx sample-app/index.ts",
+    "dev": "npm run build && node sample-app/index.cjs",
     "collector": "npx tsx sample-app/collector.ts",
     "trace-demo": "npm run build && node scripts/trace-demo.cjs",
     "typecheck": "tsc --noEmit",

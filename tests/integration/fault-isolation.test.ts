@@ -47,6 +47,7 @@ function logRecord(): LogRecord {
   return {
     kind: 'log',
     source: 'console',
+    level: 'info',
     timestamp: 0,
     message: 'hello',
     context: { service: 'checkout', environment: 'test' },

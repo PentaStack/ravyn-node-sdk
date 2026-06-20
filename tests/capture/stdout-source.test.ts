@@ -21,7 +21,7 @@ describe('StdoutSource', () => {
     source.install();
     process.stdout.write('hello\n');
     expect(sink.events).toHaveLength(1);
-    expect(sink.events[0]).toMatchObject({ kind: 'log', source: 'stdout', timestamp: 1234, message: 'hello' });
+    expect(sink.events[0]).toMatchObject({ kind: 'log', source: 'stdout', level: 'info', timestamp: 1234, message: 'hello' });
     expect(Object.isFrozen(sink.events[0])).toBe(true);
   });
 

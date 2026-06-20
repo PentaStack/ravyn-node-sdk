@@ -8,21 +8,22 @@ import { FakeProcessErrors } from '../support/fake-process-errors';
 import { FakeProcessExit } from '../support/fake-process-exit';
 import { FakeProcessSignals } from '../support/fake-process-signals';
 import { decodePayload } from '../support/decode-payload';
+import { snapshotConsole } from '../support/console-snapshot';
 
 void pino;
 void winston;
 
 describe('full-log-capture', () => {
-  let originalConsoleLog: typeof console.log;
+  let restoreConsole: () => void;
   let originalStdoutWrite: typeof process.stdout.write;
 
   beforeEach(() => {
-    originalConsoleLog = console.log;
+    restoreConsole = snapshotConsole();
     originalStdoutWrite = process.stdout.write;
   });
 
   afterEach(() => {
-    console.log = originalConsoleLog;
+    restoreConsole();
     process.stdout.write = originalStdoutWrite;
     jest.restoreAllMocks();
   });
@@ -66,6 +67,7 @@ describe('full-log-capture', () => {
         {
           kind: 'log',
           source: 'pino',
+          level: 'info',
           timestamp: 1000,
           message: 'pino message',
           attributes: { userId: 'u-1' },
@@ -74,6 +76,7 @@ describe('full-log-capture', () => {
         {
           kind: 'log',
           source: 'winston',
+          level: 'info',
           timestamp: 1000,
           message: 'winston message',
           attributes: { orderId: 'o-9' },
@@ -82,6 +85,7 @@ describe('full-log-capture', () => {
         {
           kind: 'log',
           source: 'stdout',
+          level: 'info',
           timestamp: 1000,
           message: 'raw log',
           context: { service: 'checkout', environment: 'test' },

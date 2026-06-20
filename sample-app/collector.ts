@@ -1,9 +1,35 @@
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { appendFileSync } from 'node:fs';
 import { gunzip } from 'node:zlib';
 import { promisify } from 'node:util';
 
 const gunzipAsync = promisify(gunzip);
 const PORT = 9000;
+const LOG_FILE = new URL('received.ndjson', import.meta.url);
+
+interface ReceivedEvent {
+  kind: string;
+  source?: string;
+  message?: string;
+  name?: string;
+  fatal?: boolean;
+}
+
+interface ReceivedEnvelope {
+  sdk: { name: string; version: string };
+  events: ReceivedEvent[];
+}
+
+function summarize(event: ReceivedEvent): string {
+  if (event.kind === 'error') {
+    const fatal = event.fatal === true ? '  [fatal]' : '';
+    return `  error  ${event.name ?? 'Error'}: ${event.message ?? ''}${fatal}`;
+  }
+  if (event.kind === 'log') {
+    return `  log    [${event.source ?? '?'}] ${event.message ?? ''}`;
+  }
+  return `  ${event.kind}`;
+}
 
 function collectBody(req: IncomingMessage): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -18,8 +44,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const raw = await collectBody(req);
   const encoding = req.headers['content-encoding'];
   const json = encoding === 'gzip' ? await gunzipAsync(raw) : raw;
-  const envelope = JSON.parse(json.toString());
-  console.log('[collector] received envelope:', JSON.stringify(envelope, null, 2));
+  appendFileSync(LOG_FILE, json.toString() + '\n');
+  const envelope: ReceivedEnvelope = JSON.parse(json.toString());
+  console.log(`[collector] +${envelope.events.length} event(s) from ${envelope.sdk.name}@${envelope.sdk.version}`);
+  for (const event of envelope.events) {
+    console.log(summarize(event));
+  }
   res.writeHead(200);
   res.end();
 }

@@ -50,6 +50,7 @@ describe('graceful shutdown on signal', () => {
         {
           kind: 'log',
           source: 'console',
+          level: 'info',
           timestamp: 1000,
           message: 'one',
           context: { service: 'checkout', environment: 'test' },
@@ -57,6 +58,7 @@ describe('graceful shutdown on signal', () => {
         {
           kind: 'log',
           source: 'console',
+          level: 'info',
           timestamp: 1000,
           message: 'two',
           context: { service: 'checkout', environment: 'test' },

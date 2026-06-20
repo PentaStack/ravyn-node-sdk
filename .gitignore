@@ -78,6 +78,10 @@ Desktop.ini
 
 # docs
 docs/reviews
+docs/local
+
+# sample-app runtime artifacts
+sample-app/received.*
 
 # graphyfy
 graphify-out

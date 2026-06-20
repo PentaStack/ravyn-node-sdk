@@ -5,6 +5,7 @@ function logRecord(message: string): LogRecord {
   return {
     kind: 'log',
     source: 'console',
+    level: 'info',
     timestamp: 0,
     message,
     context: { service: 'checkout', environment: 'test' },

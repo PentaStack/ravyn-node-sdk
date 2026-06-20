@@ -11,6 +11,7 @@ function logWith(attributes: Attributes): LogRecord {
     timestamp: 1,
     context: { service: 's', environment: 'e' },
     source: 'test',
+    level: 'info',
     message: 'm',
     attributes,
   };
@@ -50,6 +51,7 @@ describe('PiiRedactor', () => {
       timestamp: 1,
       context: { service: 's', environment: 'e' },
       source: 'test',
+      level: 'info',
       message: 'm',
     };
 

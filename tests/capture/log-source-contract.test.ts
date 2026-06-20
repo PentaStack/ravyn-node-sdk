@@ -3,9 +3,11 @@ import { ConsoleSource } from '../../src/capture/sources/console-source';
 import { PinoSource } from '../../src/capture/sources/pino-source';
 import { StdoutSource } from '../../src/capture/sources/stdout-source';
 import { WinstonSource } from '../../src/capture/sources/winston-source';
+import { LogRecord } from '../../src/model/log-record';
 import { FakeClock } from '../support/fake-clock';
 import { FakeSink } from '../support/fake-sink';
 import { TestDiagnostics } from '../support/test-diagnostics';
+import { snapshotConsole } from '../support/console-snapshot';
 
 interface LogSourceUnderTest {
   source: LogSource;
@@ -24,6 +26,7 @@ export function describeLogSourceContract(name: string, factory: LogSourceFactor
       trigger();
       expect(sink.events).toHaveLength(1);
       expect(sink.events[0]).toMatchObject({ kind: 'log', source: source.name });
+      expect((sink.events[0] as LogRecord).level).toBeDefined();
     });
 
     it('warns once and does not double-register on a second install()', () => {
@@ -93,14 +96,14 @@ describeLogSourceContract('PinoSource', makePinoSourceUnderTest);
 describeLogSourceContract('WinstonSource', makeWinstonSourceUnderTest);
 
 describe('ConsoleSource', () => {
-  let originalConsoleLog: typeof console.log;
+  let restoreConsole: () => void;
 
   beforeEach(() => {
-    originalConsoleLog = console.log;
+    restoreConsole = snapshotConsole();
   });
 
   afterEach(() => {
-    console.log = originalConsoleLog;
+    restoreConsole();
   });
 
   describeLogSourceContract('ConsoleSource', makeConsoleSourceUnderTest);

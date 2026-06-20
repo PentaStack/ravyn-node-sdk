@@ -51,7 +51,10 @@ export class StdoutSource extends BaseLogSource {
     ): boolean => {
       if (this.writeGuard === undefined || !this.writeGuard.active) {
         guard(
-          () => this.onWrite(typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString()),
+          () =>
+            this.onWrite(
+              typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString()
+            ),
           (error) => this.diagnostics.record(error)
         );
       }
@@ -78,6 +81,7 @@ export class StdoutSource extends BaseLogSource {
     return Object.freeze({
       kind: 'log',
       source: this.name,
+      level: 'info',
       timestamp: this.clock.now(),
       message: text.trimEnd(),
       context: { service: this.service, environment: this.environment },

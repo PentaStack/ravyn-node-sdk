@@ -59,6 +59,7 @@ describe('pii-redaction end-to-end', () => {
         {
           kind: 'log',
           source: 'pino',
+          level: 'info',
           timestamp: 1000,
           message: 'order placed',
           attributes: {

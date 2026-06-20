@@ -50,6 +50,7 @@ describe('interval flush', () => {
         {
           kind: 'log',
           source: 'console',
+          level: 'info',
           timestamp: 1000,
           message: 'hello',
           context: { service: 'checkout', environment: 'test' },

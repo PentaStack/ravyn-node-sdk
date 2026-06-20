@@ -19,6 +19,7 @@ const gunzipAsync = promisify(gunzip);
 const record: LogRecord = {
   kind: 'log',
   source: 'console',
+  level: 'info',
   timestamp: 1000,
   message: 'hello',
   context: { service: 'checkout', environment: 'test' },

@@ -7,6 +7,7 @@ describe('LogRecord with attributes', () => {
     const record: LogRecord = {
       kind: 'log',
       source: 'console',
+      level: 'info',
       timestamp: 0,
       message: 'order placed',
       context: { service: 'checkout', environment: 'test' },
@@ -20,6 +21,7 @@ describe('LogRecord with attributes', () => {
     const record: LogRecord = {
       kind: 'log',
       source: 'console',
+      level: 'info',
       timestamp: 0,
       message: 'no structured fields',
       context: { service: 'checkout', environment: 'test' },
