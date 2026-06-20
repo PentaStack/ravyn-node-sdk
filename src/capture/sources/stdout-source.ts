@@ -1,32 +1,41 @@
+import fs from 'node:fs';
 import { guard } from '../../foundation/guard';
+import { parseJsonObject } from '../../foundation/parse-json-object';
 import { Clock } from '../../foundation/clock';
 import { Diagnostics } from '../../foundation/diagnostics';
 import { LogRecord } from '../../model/log-record';
 import { Sink } from '../sink';
 import { WriteGuard } from '../write-guard';
 import { BaseLogSource } from '../base-log-source';
+import { RawWrite } from '../../types/raw-write';
+import { isPinoLine, toPinoLogRecord } from './pino-log-record';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+function isWinstonLine(parsed: Record<string, unknown>): boolean {
+  return 'message' in parsed && 'level' in parsed;
 }
 
-function tryParseJson(chunk: string): Record<string, unknown> | null {
-  try {
-    const parsed: unknown = JSON.parse(chunk);
-    return isRecord(parsed) ? parsed : null;
-  } catch {
-    return null;
+function decodePayload(payload: unknown): string | undefined {
+  if (typeof payload === 'string') {
+    return payload;
   }
-}
-
-function isStructuredLogLine(parsed: Record<string, unknown>): boolean {
-  return 'msg' in parsed || ('message' in parsed && 'level' in parsed);
+  if (ArrayBuffer.isView(payload)) {
+    return Buffer.from(
+      payload.buffer,
+      payload.byteOffset,
+      payload.byteLength
+    ).toString('utf8');
+  }
+  return undefined;
 }
 
 export class StdoutSource extends BaseLogSource {
   readonly name = 'stdout';
   private original!: typeof process.stdout.write;
   private forwardWrite!: typeof process.stdout.write;
+  private stdoutFd: number | undefined;
+  private originalFsWrite: typeof fs.write | undefined;
+  private originalFsWriteSync: typeof fs.writeSync | undefined;
+  private reentrant = false;
   private readonly writeGuard: WriteGuard | undefined;
 
   constructor(
@@ -58,21 +67,90 @@ export class StdoutSource extends BaseLogSource {
           (error) => this.diagnostics.record(error)
         );
       }
-      if (typeof encodingOrCallback === 'function') {
-        return this.forwardWrite(chunk, encodingOrCallback);
+      this.reentrant = true;
+      try {
+        if (typeof encodingOrCallback === 'function') {
+          return this.forwardWrite(chunk, encodingOrCallback);
+        }
+        return this.forwardWrite(chunk, encodingOrCallback, callback);
+      } finally {
+        this.reentrant = false;
       }
-      return this.forwardWrite(chunk, encodingOrCallback, callback);
     };
+    this.patchFsWrites();
   }
 
   protected doDispose(): void {
     process.stdout.write = this.original;
+    if (this.originalFsWrite !== undefined) {
+      fs.write = this.originalFsWrite;
+    }
+    if (this.originalFsWriteSync !== undefined) {
+      fs.writeSync = this.originalFsWriteSync;
+    }
+  }
+
+  private patchFsWrites(): void {
+    const fd = process.stdout.fd;
+    if (typeof fd !== 'number') {
+      return;
+    }
+    this.stdoutFd = fd;
+    this.originalFsWrite = fs.write;
+    this.originalFsWriteSync = fs.writeSync;
+    const forwardAsync = this.originalFsWrite as unknown as RawWrite;
+    const forwardSync = this.originalFsWriteSync as unknown as RawWrite;
+    fs.write = ((...args: unknown[]): unknown =>
+      this.interceptFsWrite(forwardAsync, args)) as unknown as typeof fs.write;
+    fs.writeSync = ((...args: unknown[]): unknown =>
+      this.interceptFsWrite(
+        forwardSync,
+        args
+      )) as unknown as typeof fs.writeSync;
+  }
+
+  private interceptFsWrite(forward: RawWrite, args: unknown[]): unknown {
+    this.observeFsWrite(args);
+    return forward.apply(fs, args);
+  }
+
+  private observeFsWrite(args: unknown[]): void {
+    if (this.reentrant || args[0] !== this.stdoutFd) {
+      return;
+    }
+    if (this.writeGuard !== undefined && this.writeGuard.active) {
+      return;
+    }
+    const text = decodePayload(args[1]);
+    if (text === undefined) {
+      return;
+    }
+    this.reentrant = true;
+    try {
+      guard(
+        () => this.onWrite(text),
+        (error) => this.diagnostics.record(error)
+      );
+    } finally {
+      this.reentrant = false;
+    }
   }
 
   private onWrite(text: string): void {
-    const parsed = tryParseJson(text.trim());
-    if (parsed !== null && isStructuredLogLine(parsed)) {
-      return;
+    const parsed = parseJsonObject(text.trim());
+    if (parsed !== null) {
+      if (isPinoLine(parsed)) {
+        this.sink.emit(
+          toPinoLogRecord(parsed, this.clock, {
+            service: this.service,
+            environment: this.environment,
+          })
+        );
+        return;
+      }
+      if (isWinstonLine(parsed)) {
+        return;
+      }
     }
     this.sink.emit(this.toLogRecord(text));
   }

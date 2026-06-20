@@ -49,8 +49,20 @@ describe('full-log-capture', () => {
     expect(dest).toBeDefined();
     expect(transport).toBeDefined();
 
-    dest?.write(JSON.stringify({ level: 30, time: 1, pid: 1, hostname: 'h', msg: 'pino message', userId: 'u-1' }));
-    transport?.log({ message: 'winston message', level: 'info', orderId: 'o-9' }, () => undefined);
+    dest?.write(
+      JSON.stringify({
+        level: 30,
+        time: 1,
+        pid: 1,
+        hostname: 'h',
+        msg: 'pino message',
+        userId: 'u-1',
+      })
+    );
+    transport?.log(
+      { message: 'winston message', level: 'info', orderId: 'o-9' },
+      () => undefined
+    );
     process.stdout.write('raw log\n');
 
     await sdk.deliver();
@@ -91,6 +103,51 @@ describe('full-log-capture', () => {
           context: { service: 'checkout', environment: 'test' },
         },
       ],
+    });
+  });
+
+  it('captures a user-built pino() logger with zero SDK wiring, via the stdout path', async () => {
+    const clock = new FakeClock(2000);
+    const exporter = new InMemoryExporter();
+    const config = resolveConfig({
+      dsn: 'https://key@ingest.pentastack.io/1',
+      service: 'checkout',
+      environment: 'test',
+    });
+    const sdk = createSdk(config, {
+      clock,
+      exporter,
+      signals: new FakeProcessSignals(),
+      processErrors: new FakeProcessErrors(),
+      processExit: new FakeProcessExit(),
+    });
+
+    const log = pino();
+    log.info({ userId: 'u-42' }, 'hello from pino');
+
+    await sdk.deliver();
+
+    const payload = exporter.payloads[0];
+    if (payload === undefined) {
+      throw new Error('expected a stored payload');
+    }
+    const decoded = (await decodePayload(payload)) as {
+      events: Array<{
+        source: string;
+        level: string;
+        message: string;
+        attributes?: Record<string, unknown>;
+      }>;
+    };
+    const captured = decoded.events.filter(
+      (event) => event.source === 'pino' && event.message === 'hello from pino'
+    );
+    expect(captured).toHaveLength(1);
+    expect(captured[0]).toMatchObject({
+      source: 'pino',
+      level: 'info',
+      message: 'hello from pino',
+      attributes: { userId: 'u-42' },
     });
   });
 });

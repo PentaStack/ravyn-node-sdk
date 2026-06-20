@@ -17,8 +17,8 @@ if (!sdk) {
 console.log('console.log — user signed in', { userId: 'u-1' });
 
 const pino = require('pino');
-const log = pino({}, sdk.getPinoDestination());
-log.info({ userId: 'u-1' }, 'pino info — checkout started');
+const log = pino({});
+log.info({ userId: 'u-1' }, 'pino info — captured with zero SDK wiring');
 log.warn({ latencyMs: 480 }, 'pino warn — slow downstream');
 log.error({ stage: 'charge' }, 'pino error — gateway timeout');
 

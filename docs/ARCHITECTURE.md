@@ -416,9 +416,22 @@ graph LR
   bookkeeping and the "are we already installed?" guard; subclasses implement only the
   library-specific hook.
 - **Structured-first, fallback-last.** If Pino/Winston are present, their adapters capture
-  _structured_ fields. `StdoutSource` (the byte-level patch from the research doc — both
-  `process.stdout.write` and `fs.write`/`fs.writeSync`, plus the worker-thread handling)
-  is installed only as the catch-all so a home-rolled logger still can't escape.
+  _structured_ fields. `StdoutSource` (the byte-level patch from the research doc) patches
+  **both** write paths — `process.stdout.write` (Path 1) and `fs.write`/`fs.writeSync`
+  against the stdout fd (Path 2, the path Pino's `sonic-boom` uses) — so a home-rolled or
+  unwired logger still can't escape. A captured line is **routed by shape**: a Pino NDJSON
+  line (numeric `level` + `msg`) becomes a structured `source:'pino'` record (reusing
+  `toPinoLogRecord`); a Winston-shaped line (`message` + string `level`) is **dropped**
+  (owned by `WinstonSource`, avoiding double-capture); anything else is a plain
+  `source:'stdout'` text record. Because patching `process.stdout.write` trips Pino's
+  `hasBeenTampered` check, a `pino()` built **after** `init()` routes its default output
+  through Path 1 — Path 2 is the net for loggers constructed **before** `init()` (whose
+  `sonic-boom` already bound the raw fd) and any direct `fs.writeSync(1, …)` writer.
+- **Ceiling — worker-thread transports.** A Pino `transport:{target}` runs in a
+  `worker_thread` with its own `fs`/`process.stdout`, so neither main-thread patch sees it.
+  Escape hatches: pass the formatter as a main-thread stream (`pino({}, pretty())`) or the
+  explicit `sdk.getPinoDestination()`. An in-worker preload (`execArgv: ['--require', …]`)
+  that closes this is a tracked follow-up, not yet shipped.
 - **Load-order guard.** `init()` inspects `require.cache` for already-loaded known loggers
   and, if found, emits a loud `Diagnostics` warning — because a logger constructed before
   the patch may have cached the original `stdout.write`.
