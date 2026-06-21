@@ -7,6 +7,15 @@ export type { SdkOptions };
 
 let instance: Sdk | undefined;
 
+/**
+ * Initializes the SDK and starts capturing telemetry. Call once at startup.
+ *
+ * Safe to call more than once: the first instance is returned on every call.
+ * Returns undefined when `options.enabled` is false. Invalid config throws.
+ *
+ * @param options - Configuration. Only `dsn` is required; all else has defaults.
+ * @returns The running SDK instance, or undefined when disabled.
+ */
 export function init(options: SdkOptions): Sdk | undefined {
   if (instance) {
     return instance;
