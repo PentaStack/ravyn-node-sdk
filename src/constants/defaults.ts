@@ -20,6 +20,10 @@ const BREAKER: BreakerConfig = Object.freeze({
   cooldownMs: 60_000,
 });
 
+const METRICS = Object.freeze({
+  INTERVAL_MS: 60_000,
+});
+
 const REDACTION: readonly string[] = Object.freeze([
   'password',
   'passwd',
@@ -42,6 +46,7 @@ export const defaults = Object.freeze({
   ENABLED: true,
   DEBUG: false,
   SAMPLING: Object.freeze({ RATE: 1 }),
+  METRICS,
   TRANSPORT,
   RETRY,
   BREAKER,

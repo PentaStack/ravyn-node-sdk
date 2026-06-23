@@ -38,6 +38,8 @@ import { TelemetryEvent } from './model/telemetry-event';
 import { Pipeline } from './processing/pipeline';
 import { ContextAccessor } from './tracing/context-accessor';
 import { TracingBridge } from './tracing/tracing-bridge';
+import { MetricsBridge } from './metrics/metrics-bridge';
+import { RuntimeMetrics } from './metrics/runtime-metrics';
 import { ContextEnricher } from './processing/context-enricher';
 import { PiiRedactor } from './processing/pii-redactor';
 import { RateSampler } from './processing/rate-sampler';
@@ -213,6 +215,9 @@ export function createSdk(
   otelContext.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   const tracingBridge = new TracingBridge(dispatcher, config);
   tracingBridge.setup();
+  const metricsBridge = new MetricsBridge(dispatcher, config, diagnostics);
+  const runtimeMetrics = new RuntimeMetrics(metricsBridge.setup());
+  runtimeMetrics.install();
   const consoleSource = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics, writeGuard);
   consoleSource.install();
   const pinoSource = hasModule(requireCache, /[/\\]pino[/\\]/)
@@ -249,6 +254,8 @@ export function createSdk(
     registrar,
     async () => {
       await tracingBridge.teardown();
+      await metricsBridge.teardown();
+      runtimeMetrics.dispose();
       await dispatcher.drainForShutdown();
     },
     shutdownTimeoutMs,
