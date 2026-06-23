@@ -85,3 +85,6 @@ sample-app/received.*
 
 # graphyfy
 graphify-out
+
+# locals
+local-examples
