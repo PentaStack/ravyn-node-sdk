@@ -5,10 +5,10 @@ import {
 } from '@opentelemetry/sdk-trace-base';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 import {
-  SEMRESATTRS_DEPLOYMENT_ENVIRONMENT,
-  SEMRESATTRS_SERVICE_NAME,
-  SEMRESATTRS_SERVICE_VERSION,
+  ATTR_SERVICE_NAME,
+  ATTR_SERVICE_VERSION,
 } from '@opentelemetry/semantic-conventions';
+import { ATTR_DEPLOYMENT_ENVIRONMENT_NAME } from '@opentelemetry/semantic-conventions/incubating';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
@@ -28,10 +28,10 @@ export class TracingBridge {
   setup(): void {
     const ratio = this.config.sampling?.traces ?? 1.0;
     const resource = resourceFromAttributes({
-      [SEMRESATTRS_SERVICE_NAME]: this.config.service,
-      [SEMRESATTRS_DEPLOYMENT_ENVIRONMENT]: this.config.environment,
+      [ATTR_SERVICE_NAME]: this.config.service,
+      [ATTR_DEPLOYMENT_ENVIRONMENT_NAME]: this.config.environment,
       ...(this.config.release !== undefined && {
-        [SEMRESATTRS_SERVICE_VERSION]: this.config.release,
+        [ATTR_SERVICE_VERSION]: this.config.release,
       }),
     });
     this.provider = new NodeTracerProvider({
