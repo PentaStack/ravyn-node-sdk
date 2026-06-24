@@ -88,3 +88,7 @@ graphify-out
 
 # locals
 local-examples
+
+# local-only examples
+/sample-app/
+/examples/
