@@ -92,3 +92,6 @@ local-examples
 # local-only examples
 /sample-app/
 /examples/
+
+# local-only docs
+/docs/
