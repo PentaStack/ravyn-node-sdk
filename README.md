@@ -42,8 +42,7 @@ await sdk.deliver();            // flush now (optional — auto-flushes on a tim
 ```
 
 That's the whole integration: no transports to register, no logger to wrap. CJS is identical with
-`const { init } = require('ravyn')`. Runnable examples live in
-[`sample-app/`](./sample-app) (`index.cjs` + `collector.ts`).
+`const { init } = require('ravyn')`.
 
 ### API
 
