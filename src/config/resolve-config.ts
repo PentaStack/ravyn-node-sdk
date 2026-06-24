@@ -14,6 +14,7 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
     environment: options.environment ?? defaults.ENVIRONMENT,
     ...(options.release !== undefined && { release: options.release }),
     ...(options.sampling !== undefined && { sampling: options.sampling }),
+    ...(options.tracing !== undefined && { tracing: options.tracing }),
     ...(options.metrics !== undefined && { metrics: options.metrics }),
     sampleRate: options.sampling?.rate ?? defaults.SAMPLING.RATE,
     enabled: options.enabled ?? defaults.ENABLED,

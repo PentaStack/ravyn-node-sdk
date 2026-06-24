@@ -11,6 +11,7 @@ import { toErrorEvent } from './capture/errors/to-error-event';
 import { Sink } from './capture/sink';
 import { detectEarlyLoad } from './foundation/load-order-guard';
 import { SdkConfig } from './config/config';
+import { defaults } from './constants/defaults';
 import { sdkMeta } from './constants/sdk-meta';
 import { Batcher } from './delivery/batcher';
 import { CircuitBreaker } from './delivery/circuit-breaker';
@@ -213,11 +214,15 @@ export function createSdk(
   const sdk = new Sdk(pipeline, dispatcher, diagnostics, clock, context);
   const writeGuard: WriteGuard = { active: false };
   otelContext.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-  const tracingBridge = new TracingBridge(dispatcher, config);
-  tracingBridge.setup();
-  const metricsBridge = new MetricsBridge(dispatcher, config, diagnostics);
-  const runtimeMetrics = new RuntimeMetrics(metricsBridge.setup());
-  runtimeMetrics.install();
+  const tracingBridge = (config.tracing?.enabled ?? defaults.TRACING.ENABLED)
+    ? new TracingBridge(dispatcher, config)
+    : undefined;
+  tracingBridge?.setup();
+  const metricsBridge = (config.metrics?.enabled ?? defaults.METRICS.ENABLED)
+    ? new MetricsBridge(dispatcher, config, diagnostics)
+    : undefined;
+  const runtimeMetrics = metricsBridge !== undefined ? new RuntimeMetrics(metricsBridge.setup()) : undefined;
+  runtimeMetrics?.install();
   const consoleSource = new ConsoleSource(sdk, clock, config.service, config.environment, diagnostics, writeGuard);
   consoleSource.install();
   const pinoSource = hasModule(requireCache, /[/\\]pino[/\\]/)
@@ -253,9 +258,9 @@ export function createSdk(
     ['SIGTERM', 'SIGINT'],
     registrar,
     async () => {
-      await tracingBridge.teardown();
-      await metricsBridge.teardown();
-      runtimeMetrics.dispose();
+      await tracingBridge?.teardown();
+      await metricsBridge?.teardown();
+      runtimeMetrics?.dispose();
       await dispatcher.drainForShutdown();
     },
     shutdownTimeoutMs,

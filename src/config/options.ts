@@ -1,6 +1,7 @@
 import { MetricsOptions } from './metrics-options';
 import { PiiOptions } from './pii-options';
 import { SamplingOptions } from './sampling-options';
+import { TracingOptions } from './tracing-options';
 import { TransportOptions } from './transport-options';
 
 export interface SdkOptions {
@@ -32,6 +33,8 @@ export interface SdkOptions {
   transport?: TransportOptions;
   /** Sampling rates for logs/errors and traces. */
   sampling?: SamplingOptions;
+  /** Distributed tracing toggle. */
+  tracing?: TracingOptions;
   /** Metrics export tuning. */
   metrics?: MetricsOptions;
   /** PII redaction configuration. */

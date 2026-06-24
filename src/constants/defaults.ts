@@ -21,7 +21,12 @@ const BREAKER: BreakerConfig = Object.freeze({
 });
 
 const METRICS = Object.freeze({
+  ENABLED: true,
   INTERVAL_MS: 60_000,
+});
+
+const TRACING = Object.freeze({
+  ENABLED: true,
 });
 
 const REDACTION: readonly string[] = Object.freeze([
@@ -46,6 +51,7 @@ export const defaults = Object.freeze({
   ENABLED: true,
   DEBUG: false,
   SAMPLING: Object.freeze({ RATE: 1 }),
+  TRACING,
   METRICS,
   TRANSPORT,
   RETRY,
