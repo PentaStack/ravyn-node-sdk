@@ -24,7 +24,7 @@ describe('HttpExporter', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 200 }));
 
-    const payload = await makePayload({ sentAt: 1000, sdk: { name: '@pentastack/sdk', version: '0.0.0' }, events: [] });
+    const payload = await makePayload({ sentAt: 1000, sdk: { name: 'ravyn', version: '0.0.0' }, events: [] });
     const result = await new HttpExporter(dsn).export(payload);
 
     expect(result).toEqual({ ok: true });
@@ -44,7 +44,7 @@ describe('HttpExporter', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 500 }));
 
-    const payload = await makePayload({ sentAt: 1000, sdk: { name: '@pentastack/sdk', version: '0.0.0' }, events: [] });
+    const payload = await makePayload({ sentAt: 1000, sdk: { name: 'ravyn', version: '0.0.0' }, events: [] });
     await expect(new HttpExporter(dsn).export(payload)).resolves.toEqual({
       ok: false,
     });

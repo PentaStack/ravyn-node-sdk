@@ -1,4 +1,4 @@
-# Pentastack Node.js SDK — Implementation Roadmap
+# Ravyn Node.js SDK — Implementation Roadmap
 
 > Build order for the SDK. Companion to [`ARCHITECTURE.md`](./ARCHITECTURE.md) — that
 > doc says _what the code is_; this one says _what order we build it in_. Phases, not
@@ -45,7 +45,7 @@ demo that proves the slice works — that is the definition of done.
 | 6   | **Traces**                          | a request shows a span tree (http → handler → pg/redis)             | + traces           |
 | 7   | **Metrics**                         | event-loop lag / CPU / memory plotted over time                     | all four           |
 | 8   | **Processing & security hardening** | secrets are redacted before they leave the process                  | all four           |
-| 9   | **Packaging & release**             | `npm i @pentastack/sdk` in a fresh ESM _and_ CJS app                | all four           |
+| 9   | **Packaging & release**             | `npm i ravyn` in a fresh ESM _and_ CJS app                | all four           |
 
 By **end of Phase 1** there is a working SDK. By **end of Phase 3** it is genuinely useful
 (reliable logs + crash reporting). Phases 4-7 add breadth; 8-9 make it safe and shippable.
@@ -155,7 +155,7 @@ all arrive captured. Contract test suite for `LogSource` runs against all four i
 - `ContextEnricher` (first real `Processor`) — stamps `traceId`/`spanId` + service/release/env.
 - `ExpressIntegration`, `NestIntegration` — open request context (first in chain) + capture
   framework errors (last in chain).
-- Subpath exports `@pentastack/sdk/express`, `@pentastack/sdk/nestjs` (peerDependencies).
+- Subpath exports `ravyn/express`, `ravyn/nestjs` (peerDependencies).
 
 **Done when:** a request that logs a line and then throws produces a log and an error sharing
 the same `traceId`. E2E test on a real Express request.

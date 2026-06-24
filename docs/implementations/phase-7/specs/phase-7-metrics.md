@@ -62,7 +62,7 @@ plain-node demo split.
   attributes (same as `TracingBridge`); creates a `PeriodicExportingMetricReader` wrapping
   `OtelMetricExporter` with `exportIntervalMillis` from `config.metrics?.intervalMs`;
   creates the `MeterProvider` with the resource and reader; registers the runtime gauges
-  against `provider.getMeter('@pentastack/sdk')` via `registerRuntimeMetrics`. Exposes a
+  against `provider.getMeter('ravyn')` via `registerRuntimeMetrics`. Exposes a
   public `forceFlush()` (provider passthrough) so the E2E can flush deterministically;
   `teardown()` calls `this.forceFlush()` then `provider.shutdown()` — one flush path, no
   test-only dead method.
@@ -326,7 +326,7 @@ export class MetricsBridge {
       exportIntervalMillis: this.config.metrics?.intervalMs ?? 60_000,
     });
     this.provider = new MeterProvider({ resource, readers: [reader] });
-    registerRuntimeMetrics(this.provider.getMeter('@pentastack/sdk'));
+    registerRuntimeMetrics(this.provider.getMeter('ravyn'));
   }
 
   forceFlush(): Promise<void> {

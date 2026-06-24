@@ -1,7 +1,7 @@
 import { resolveConfig } from '../../src/config/resolve-config';
 
 describe('resolveConfig pii redact', () => {
-  const dsn = 'https://key@ingest.pentastack.io/1';
+  const dsn = 'https://key@ingest.ravyn.io/1';
 
   it('includes the redaction defaults when no pii block is given', () => {
     const redact = resolveConfig({ dsn }).redact;

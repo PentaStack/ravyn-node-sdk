@@ -22,7 +22,7 @@ describe('graceful shutdown on signal', () => {
     const signals = new FakeProcessSignals();
     const realSigtermBefore = process.listenerCount('SIGTERM');
     const config = resolveConfig({
-      dsn: 'https://key@ingest.pentastack.io/1',
+      dsn: 'https://key@ingest.ravyn.io/1',
       service: 'checkout',
       environment: 'test',
       transport: { shutdownTimeoutMs: 1000 },

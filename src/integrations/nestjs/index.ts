@@ -1,2 +1,2 @@
 export { NestIntegration } from './nest-integration';
-export { PentastackModule } from './pentastack.module';
+export { RavynModule } from './ravyn.module';

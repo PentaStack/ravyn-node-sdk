@@ -1,7 +1,7 @@
 import { resolveConfig } from '../../src/config/resolve-config';
 
 describe('resolveConfig transport', () => {
-  const dsn = 'https://key@ingest.pentastack.io/1';
+  const dsn = 'https://key@ingest.ravyn.io/1';
 
   it('resolves the default transport block when none is given', () => {
     const config = resolveConfig({ dsn });

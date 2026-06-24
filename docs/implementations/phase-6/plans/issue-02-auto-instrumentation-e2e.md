@@ -19,7 +19,7 @@ nothing instruments `http`/`express`, so `trace.getActiveSpan()` is empty during
 Issue 2 turns the provider on: registers HTTP + Express auto-instrumentation so a request
 auto-creates a span tree, and proves end-to-end that a log emitted inside a request shares the
 span's `traceId`. It also **removes the Phase-5 synthetic span context** that
-`ExpressIntegration.middleware()` and `PentastackInterceptor` set — that mechanism now actively
+`ExpressIntegration.middleware()` and `RavynInterceptor` set — that mechanism now actively
 breaks correlation (see R1) and the ROADMAP Phase-6 "Done when" explicitly retires it: *"The
 `ContextAccessor` from Phase 5 now reads real spans from `TracingBridge` instead of synthetic
 ones from `ExpressIntegration`."*
@@ -38,8 +38,8 @@ src/
       express-integration.ts   # remove middleware() + Randomness + synthetic ctx  (refactored)
     nestjs/
       nest-integration.ts      # drop Randomness + getInterceptor()                (refactored)
-      pentastack-interceptor.ts# ONLY job was synthetic ctx → delete               (removed)
-      pentastack.module.ts     # drop APP_INTERCEPTOR provider                      (refactored)
+      ravyn-interceptor.ts# ONLY job was synthetic ctx → delete               (removed)
+      ravyn.module.ts     # drop APP_INTERCEPTOR provider                      (refactored)
   delivery/
     http-exporter.ts           # untouched — uses fetch (undici), NOT http (see R4)
 sample-app/
@@ -80,16 +80,16 @@ stamping logs with an ID that matches no exported span — worse than an absent 
 Scope: this is part of Issue 2's definition of done (SC5 is unmeetable while synthetic context is
 live), not a separable ticket.
 
-### R2. Same bug lives in `PentastackInterceptor` (Nest) — delete it too
+### R2. Same bug lives in `RavynInterceptor` (Nest) — delete it too
 
-`PentastackInterceptor.intercept()` is the Nest twin of the Express middleware: its **only** job
+`RavynInterceptor.intercept()` is the Nest twin of the Express middleware: its **only** job
 is `context.with(trace.setSpanContext(active, syntheticCtx), …)`. Nest-on-platform-express is
 covered by the same `instrumentation-http` + `instrumentation-express`, so the interceptor is now
 both **redundant** and **correlation-breaking**. No Phase-6 SC and no E2E exercises Nest, but
 shipping a known-broken Nest correlation path is worse than the diff. The lazy-correct fix is
-**deletion** (less code), not a rewrite: remove `PentastackInterceptor`, drop `getInterceptor()`
-from `NestIntegration`, drop the `APP_INTERCEPTOR` provider from `PentastackModule`. The
-`PentastackExceptionFilter` (error capture) is **kept** — auto-instrumentation does not capture
+**deletion** (less code), not a rewrite: remove `RavynInterceptor`, drop `getInterceptor()`
+from `NestIntegration`, drop the `APP_INTERCEPTOR` provider from `RavynModule`. The
+`RavynExceptionFilter` (error capture) is **kept** — auto-instrumentation does not capture
 errors into our `Sdk`.
 
 ### R3. `tests/integration/request-context.test.ts` is a **MODIFIED** file — intended, not a regression
@@ -234,12 +234,12 @@ Constructor removed entirely (`new ExpressIntegration()`). Error correlation sur
 span context is still active on Express's error path, so the captured `ErrorEvent` is enriched
 with the real `traceId` by `ContextEnricher`.
 
-### 3. Nest: delete `PentastackInterceptor`; `NestIntegration` and module keep only the filter
+### 3. Nest: delete `RavynInterceptor`; `NestIntegration` and module keep only the filter
 
-- Delete `src/integrations/nestjs/pentastack-interceptor.ts`.
+- Delete `src/integrations/nestjs/ravyn-interceptor.ts`.
 - `NestIntegration`: drop `Randomness` ctor param, drop the `interceptor` field and
   `getInterceptor()`; keep `exceptionFilter` + `getExceptionFilter()` + `setup`/`teardown`/`name`.
-- `PentastackModule.forRoot`: drop the `{ provide: APP_INTERCEPTOR, … }` provider; keep
+- `RavynModule.forRoot`: drop the `{ provide: APP_INTERCEPTOR, … }` provider; keep
   `{ provide: APP_FILTER, useValue: integration.getExceptionFilter() }`.
 
 ### 4. `createRequestSpanContext` is orphaned → delete `src/integrations/request-span-context.ts`
@@ -406,7 +406,7 @@ import { decodePayload } from '../support/decode-payload';
 it('auto-instruments an HTTP request into at least one SpanRecord', async () => {
   const exporter = new InMemoryExporter();
   const sdk = createSdk(
-    resolveConfig({ dsn: 'https://k@ingest.pentastack.io/1', service: 'checkout', environment: 'test' }),
+    resolveConfig({ dsn: 'https://k@ingest.ravyn.io/1', service: 'checkout', environment: 'test' }),
     { clock: new FakeClock(1000), exporter, randomness: new FixedRandomness(1),
       signals: new FakeProcessSignals(), processErrors: new FakeProcessErrors(), processExit: new FakeProcessExit() }
   );
@@ -483,21 +483,21 @@ to the new API first).
 ### Slice 3 — Nest drops the synthetic interceptor; keeps the exception filter
 
 **RED.** Edit `tests/integrations/nest-integration.test.ts`: delete the
-`describe('PentastackInterceptor', …)` block and its import; in `NestIntegration — wiring` delete
+`describe('RavynInterceptor', …)` block and its import; in `NestIntegration — wiring` delete
 "returns the same interceptor and filter instances" (or reduce to the filter only); in
-`PentastackModule` change the two assertions to expect **only** `APP_FILTER` (drop `APP_INTERCEPTOR`
+`RavynModule` change the two assertions to expect **only** `APP_FILTER` (drop `APP_INTERCEPTOR`
 expectations and the `getInterceptor()` reference); change every `new NestIntegration(new
 FixedRandomness(1))` → `new NestIntegration()`. Run → fails to compile.
 
 **GREEN.**
-- Delete `src/integrations/nestjs/pentastack-interceptor.ts`.
+- Delete `src/integrations/nestjs/ravyn-interceptor.ts`.
 - `src/integrations/nestjs/nest-integration.ts`: drop `Randomness` ctor param, the `interceptor`
   field, `getInterceptor()`; keep `exceptionFilter`/`getExceptionFilter()`/`setup`/`teardown`/`name`.
-- `src/integrations/nestjs/pentastack.module.ts`: drop the `APP_INTERCEPTOR` provider (and its
+- `src/integrations/nestjs/ravyn.module.ts`: drop the `APP_INTERCEPTOR` provider (and its
   import if now unused); keep `APP_FILTER`.
 
 Re-run → green. Confirm `src/integrations/nestjs/index.ts` subpath export does not re-export
-`PentastackInterceptor` (adjust if it does).
+`RavynInterceptor` (adjust if it does).
 
 **REFACTOR.** None.
 
@@ -605,8 +605,8 @@ the suite is untouched and green. The pre-existing "worker failed to exit" warni
 | `src/tracing/tracing-bridge.ts` | `setup()` registers http+express instrumentation (stores unregister); `teardown()` unregisters then shuts down. No propagator (R5) |
 | `src/integrations/express/express-integration.ts` | Remove `middleware()`, `Randomness`, `createRequestSpanContext`; ctor removed |
 | `src/integrations/nestjs/nest-integration.ts` | Drop `Randomness`, `interceptor`, `getInterceptor()`; keep filter |
-| `src/integrations/nestjs/pentastack.module.ts` | Drop `APP_INTERCEPTOR` provider; keep `APP_FILTER` |
-| `src/integrations/nestjs/index.ts` | Drop any `PentastackInterceptor` re-export (if present) |
+| `src/integrations/nestjs/ravyn.module.ts` | Drop `APP_INTERCEPTOR` provider; keep `APP_FILTER` |
+| `src/integrations/nestjs/index.ts` | Drop any `RavynInterceptor` re-export (if present) |
 | `tests/integrations/express-integration.test.ts` | Delete middleware describe; errorHandler uses `new ExpressIntegration()` |
 | `tests/integrations/nest-integration.test.ts` | Delete interceptor describes; module asserts `APP_FILTER` only; `new NestIntegration()` |
 | `tests/integrations/integration-contract.test.ts` | Factory → `new ExpressIntegration()` |
@@ -618,7 +618,7 @@ the suite is untouched and green. The pre-existing "worker failed to exit" warni
 | Path | Reason |
 |---|---|
 | `src/integrations/request-span-context.ts` | `createRequestSpanContext` orphaned after R1+R2 |
-| `src/integrations/nestjs/pentastack-interceptor.ts` | Only job was synthetic context (R2) |
+| `src/integrations/nestjs/ravyn-interceptor.ts` | Only job was synthetic context (R2) |
 
 ### Untouched (explicitly verified)
 
@@ -658,9 +658,9 @@ npx tsx sample-app/index.ts   # runs without error (manual)
 1. `package.json` — three instrumentation deps
 2. `src/tracing/tracing-bridge.ts` — instrumentation registration + unregister; no propagator
 3. `src/integrations/express/express-integration.ts` — middleware removed, errorHandler kept
-4. `src/integrations/nestjs/pentastack-interceptor.ts` — **deleted**
+4. `src/integrations/nestjs/ravyn-interceptor.ts` — **deleted**
 5. `src/integrations/nestjs/nest-integration.ts` — interceptor dropped, filter kept
-6. `src/integrations/nestjs/pentastack.module.ts` — `APP_FILTER` only
+6. `src/integrations/nestjs/ravyn.module.ts` — `APP_FILTER` only
 7. `src/integrations/request-span-context.ts` — **deleted**
 8. `sample-app/index.ts` — span-tree demo route
 9. `tests/integration/traces.test.ts` — the headline E2E (SC5 + SC6)

@@ -26,7 +26,7 @@ describe('interval flush', () => {
   it('exports a logged line after the flush interval without an explicit deliver', async () => {
     const exporter = new InMemoryExporter();
     const config = resolveConfig({
-      dsn: 'https://key@ingest.pentastack.io/1',
+      dsn: 'https://key@ingest.ravyn.io/1',
       service: 'checkout',
       environment: 'test',
       transport: { flushIntervalMs: 5000 },

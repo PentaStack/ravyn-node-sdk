@@ -5,7 +5,7 @@ import { TracingOptions } from './tracing-options';
 import { TransportOptions } from './transport-options';
 
 export interface SdkOptions {
-  /** Pentastack ingestion endpoint, as a data source name. Required. */
+  /** Ravyn ingestion endpoint, as a data source name. Required. */
   dsn: string;
   /**
    * Service name attached to every telemetry event.

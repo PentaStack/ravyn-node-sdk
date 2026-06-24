@@ -9,7 +9,7 @@ import { decodePayload } from '../support/decode-payload';
 import { captureException } from '../../src/index';
 
 const config = resolveConfig({
-  dsn: 'https://key@ingest.pentastack.io/1',
+  dsn: 'https://key@ingest.ravyn.io/1',
   service: 'test-svc',
   environment: 'test',
 });

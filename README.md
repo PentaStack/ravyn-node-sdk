@@ -1,6 +1,6 @@
-# @pentastack/sdk
+# ravyn
 
-Node.js telemetry SDK for the [Pentastack](./docs/ARCHITECTURE.md) ingestion gateway. Captures
+Node.js telemetry SDK for the [Ravyn](./docs/ARCHITECTURE.md) ingestion gateway. Captures
 **logs, errors, traces, and metrics** and ships them to your project's DSN — without ever crashing
 the host app.
 
@@ -15,7 +15,7 @@ the host app.
 ## Install
 
 ```sh
-npm install @pentastack/sdk
+npm install ravyn
 ```
 
 Framework integrations rely on **peer dependencies** you already have (`express`, `pino`,
@@ -27,10 +27,10 @@ Call `init()` **once, before anything else** — see [Load order](#load-order). 
 required option.
 
 ```js
-import { init } from '@pentastack/sdk';
+import { init } from 'ravyn';
 
 const sdk = init({
-  dsn: 'https://<publicKey>@ingest.pentastack.io/<projectId>',
+  dsn: 'https://<publicKey>@ingest.ravyn.io/<projectId>',
   service: 'my-api',
   environment: 'production',
   release: 'my-api@1.4.2',
@@ -42,7 +42,7 @@ await sdk.deliver();            // flush now (optional — auto-flushes on a tim
 ```
 
 That's the whole integration: no transports to register, no logger to wrap. CJS is identical with
-`const { init } = require('@pentastack/sdk')`. Runnable examples live in
+`const { init } = require('ravyn')`. Runnable examples live in
 [`sample-app/`](./sample-app) (`index.cjs` + `collector.ts`).
 
 ### API
@@ -65,7 +65,7 @@ work**:
 
 ```js
 import express from 'express';        // ← loaded first, never instrumented
-import { init } from '@pentastack/sdk';
+import { init } from 'ravyn';
 init({ dsn: '...' });                  // ← too late; no spans
 ```
 
@@ -77,7 +77,7 @@ node --import ./instrument.mjs ./dist/index.js
 
 ```js
 // instrument.mjs
-import { init } from '@pentastack/sdk';
+import { init } from 'ravyn';
 init({ dsn: '...' });
 ```
 
@@ -85,7 +85,7 @@ In **CommonJS** this is simpler — just `require` and `init()` before requiring
 libraries:
 
 ```js
-const { init } = require('@pentastack/sdk');
+const { init } = require('ravyn');
 init({ dsn: '...' });
 const express = require('express');    // ← now instrumented
 ```
@@ -95,25 +95,25 @@ Logs, errors, and metrics do **not** need this; only distributed tracing depends
 ## Express
 
 ```js
-import { ExpressIntegration } from '@pentastack/sdk/express';
+import { ExpressIntegration } from 'ravyn/express';
 
-const pentastack = new ExpressIntegration();
-pentastack.setup(sdk);
+const ravyn = new ExpressIntegration();
+ravyn.setup(sdk);
 
 // ...register routes first...
-app.use(pentastack.errorHandler()); // last middleware: reports thrown errors, then re-throws
+app.use(ravyn.errorHandler()); // last middleware: reports thrown errors, then re-throws
 ```
 
 ## NestJS
 
 ```ts
-import { NestIntegration, PentastackModule } from '@pentastack/sdk/nestjs';
+import { NestIntegration, RavynModule } from 'ravyn/nestjs';
 
-const pentastack = new NestIntegration();
-pentastack.setup(sdk);
+const ravyn = new NestIntegration();
+ravyn.setup(sdk);
 
 @Module({
-  imports: [PentastackModule.forRoot(pentastack)], // registers the global exception filter
+  imports: [RavynModule.forRoot(ravyn)], // registers the global exception filter
 })
 export class AppModule {}
 ```
@@ -125,7 +125,7 @@ developer-facing). Everything except `dsn` has a default.
 
 ```ts
 init({
-  dsn: 'https://<publicKey>@ingest.pentastack.io/<projectId>', // required
+  dsn: 'https://<publicKey>@ingest.ravyn.io/<projectId>', // required
   service: 'my-api',          // default "unknown-service"
   environment: 'production',  // default "production"
   release: 'my-api@1.4.2',

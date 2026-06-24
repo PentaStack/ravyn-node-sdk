@@ -99,7 +99,7 @@ All clear on the points that matter:
 | `errorHandler()` calls `captureException(err)` and always `next(err)` | PASS | `express-integration.ts:36-41`; asserted `express-integration.test.ts:53-104`, including the captureException-throws case. |
 | `describeIntegrationContract` passes for `ExpressIntegration` | PASS | `integration-contract.test.ts:23-47`; covers non-empty name, teardown→setup re-entry, teardown-before-setup. |
 | E2E: `log.traceId === error.traceId`, both `/^[a-f0-9]{32}$/`, not all-zeros | PASS | `request-context.test.ts:82-88`; one `LogRecord` (console.log → ConsoleSource) + one `ErrorEvent` (throw → errorHandler → captureException) reach the in-memory exporter; correlation confirmed in decoded payload (`0101…01`). |
-| `@pentastack/sdk/express` subpath resolves, re-exports `ExpressIntegration` | PASS | `package.json:16-20` exports map + `src/integrations/express/index.ts:1`; `tsup.config.ts:4` entry; dist files emitted and present. |
+| `ravyn/express` subpath resolves, re-exports `ExpressIntegration` | PASS | `package.json:16-20` exports map + `src/integrations/express/index.ts:1`; `tsup.config.ts:4` entry; dist files emitted and present. |
 | `npm run build` and `npm run typecheck` clean (incl. new entry) | PASS | Both ran clean; build emitted both entries + all `.d.ts`/`.d.cts`. |
 | All Phase 1-4 tests pass unchanged | PASS | Full suite 47 suites / 175 tests green. |
 | Strongly typed, no comments, one thing per file | PASS | No `any`/`as`/comments; `import type` for Express; see N3 for the one shared-suite-plus-invocation file (intentional for the contract pattern). |

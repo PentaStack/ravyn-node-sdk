@@ -51,7 +51,7 @@ export class Diagnostics {
   record(error: unknown): void {
     this.count += 1;
     if (!this.enabled) return;
-    this.write(this.redact(`[pentastack] ${this.describe(error)}\n`));
+    this.write(this.redact(`[ravyn] ${this.describe(error)}\n`));
   }
   get errorCount(): number { return this.count; }
   private describe(error: unknown): string { /* Error.message or String(error) */ }
@@ -108,14 +108,14 @@ must add `source: 'console'` to its expected events** (see breakage audit, Slice
 ### 1. Add `warn(message: string)` to `Diagnostics` — do **not** reuse `record()`
 
 **Chosen:** add a distinct `warn(message: string): void` method to `Diagnostics`. It writes a
-`[pentastack]`-prefixed, redacted line through the same injected `write` channel, gated by
+`[ravyn]`-prefixed, redacted line through the same injected `write` channel, gated by
 `enabled` exactly like `record`. It does **not** increment the internal-error `count`
 (`errorCount` stays a fault counter, not a warning counter).
 
 ```ts
 warn(message: string): void {
   if (!this.enabled) return;
-  this.write(this.redact(`[pentastack] ${message}\n`));
+  this.write(this.redact(`[ravyn] ${message}\n`));
 }
 ```
 
@@ -128,7 +128,7 @@ internal-error counter meaningful.
 
 **Rejected — a brand-new `Warnings` collaborator:** over-engineered for one warning method;
 `Diagnostics` already owns the "tell the operator something on the debug channel" responsibility
-(enabled-gating, redaction, the `[pentastack]` prefix). Adding `warn` is the single-responsibility
+(enabled-gating, redaction, the `[ravyn]` prefix). Adding `warn` is the single-responsibility
 extension, not a new class. One reason to change is preserved: "how we surface operator-facing
 diagnostics."
 
@@ -301,7 +301,7 @@ warn(message: string): void {
   if (!this.enabled) {
     return;
   }
-  this.write(this.redact(`[pentastack] ${message}\n`));
+  this.write(this.redact(`[ravyn] ${message}\n`));
 }
 ```
 

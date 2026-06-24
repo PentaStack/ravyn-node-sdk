@@ -377,7 +377,7 @@ is always installed last as the catch-all").
 ```ts
 const clock = new FakeClock(1000);
 const exporter = new InMemoryExporter();
-const config = resolveConfig({ dsn: 'https://key@ingest.pentastack.io/1', service: 'checkout', environment: 'test' });
+const config = resolveConfig({ dsn: 'https://key@ingest.ravyn.io/1', service: 'checkout', environment: 'test' });
 const sdk = createSdk(config, {
   clock, exporter,
   signals: new FakeProcessSignals(),
@@ -736,7 +736,7 @@ the top so they are in `require.cache`:
 it('captures Pino, Winston, and raw stdout writes as three distinct LogRecords', async () => {
   const clock = new FakeClock(1000);
   const exporter = new InMemoryExporter();
-  const config = resolveConfig({ dsn: 'https://key@ingest.pentastack.io/1', service: 'checkout', environment: 'test' });
+  const config = resolveConfig({ dsn: 'https://key@ingest.ravyn.io/1', service: 'checkout', environment: 'test' });
   const sdk = createSdk(config, {
     clock, exporter,
     signals: new FakeProcessSignals(), processErrors: new FakeProcessErrors(), processExit: new FakeProcessExit(),

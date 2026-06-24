@@ -77,7 +77,7 @@ the frozen `SdkConfig` as a concrete field list (`redactDefaults: true` → defa
   types, `level` on `LogRecord`, mapping in all four sources, `logs.minLevel` config). Split
   into its own slice when log-volume control is actually needed; the security gate stays tight.
 - **Env-var config layer (Q3 → defer).** §15’s `defaults ⊕ env ⊕ options` env tier is not
-  built here. Apps pass env through options today (`init({ dsn: process.env.PENTASTACK_DSN })`).
+  built here. Apps pass env through options today (`init({ dsn: process.env.RAVYN_DSN })`).
   `validateOptions` is written to slot in front of an env layer later with no change.
 - **Redacting `ErrorEvent.message` / stack frames (Q2 → accept limitation).** Errors have no
   `attributes`; field-based redaction does not reach them. Documented as a known residual leak

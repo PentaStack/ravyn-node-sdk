@@ -4,7 +4,7 @@ import { guard } from '../../foundation/guard';
 import { Sdk } from '../../sdk';
 
 @Catch()
-export class PentastackExceptionFilter implements ExceptionFilter {
+export class RavynExceptionFilter implements ExceptionFilter {
   constructor(private readonly resolveSdk: () => Sdk | undefined) {}
 
   catch(exception: unknown, _host: ArgumentsHost): void {

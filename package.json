@@ -1,7 +1,7 @@
 {
-  "name": "@pentastack/sdk",
+  "name": "ravyn",
   "version": "0.0.0",
-  "description": "Pentastack Node.js telemetry SDK",
+  "description": "Ravyn Node.js telemetry SDK",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",

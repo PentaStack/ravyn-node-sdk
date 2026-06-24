@@ -4,10 +4,10 @@ import { APP_FILTER } from '@nestjs/core';
 import { NestIntegration } from './nest-integration';
 
 @Module({})
-export class PentastackModule {
+export class RavynModule {
   static forRoot(integration: NestIntegration): DynamicModule {
     return {
-      module: PentastackModule,
+      module: RavynModule,
       providers: [{ provide: APP_FILTER, useValue: integration.getExceptionFilter() }],
     };
   }

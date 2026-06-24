@@ -1,4 +1,4 @@
-# Pentastack Node.js SDK — Architecture & Code Design
+# Ravyn Node.js SDK — Architecture & Code Design
 
 > The canonical reference for how this SDK is structured, the patterns it uses, and
 > the principles every contribution must uphold. If code and this document disagree,
@@ -33,7 +33,7 @@
 ## 1. What this SDK is
 
 A TypeScript SDK that instruments a Node.js application and ships four telemetry
-signals — **logs, errors, traces, metrics** — to the Pentastack ingestion gateway,
+signals — **logs, errors, traces, metrics** — to the Ravyn ingestion gateway,
 where the platform's pre-RAG pipeline and AI analyzer consume them.
 
 The SDK has one job and a strict contract around it:
@@ -55,7 +55,7 @@ Everything in this document serves those three verbs: _capture → process → d
 | **Log capture**        | Hybrid: structured adapters (Pino, Winston, Console) + a `StdoutSource` byte-level fallback                    | Structured adapters keep fields; the fallback guarantees nothing escapes.                       |
 | **Foundation**         | **Custom** core for logs / errors / transport. **OpenTelemetry** for traces, metrics, and context propagation. | We own our differentiator; we don't reinvent the W3C trace-context standard.                    |
 | **Language / modules** | TypeScript, dual **ESM + CJS**                                                                                 | Consumers use both; a CJS entry is required for some worker shims.                              |
-| **Packaging**          | Single package `@pentastack/sdk`, **subpath exports**, strict internal layering                                | Clean boundaries without monorepo ceremony; framework code loads only when imported.            |
+| **Packaging**          | Single package `ravyn`, **subpath exports**, strict internal layering                                | Clean boundaries without monorepo ceremony; framework code loads only when imported.            |
 | **Init model**         | Explicit `init()` only, with a **load-order guard**                                                            | Simplest mental model; the guard turns the "logger imported first" footgun into a loud warning. |
 | **Transport**          | In-memory bounded queue → batch → gzip → retry (backoff + jitter) → circuit breaker → flush on shutdown        | Robust without the complexity of an on-disk queue (designed so a disk queue can drop in later). |
 | **Extensibility**      | Internal SPI — clean interfaces, no third-party stability promise in v1                                        | Full freedom to refine contracts; patterns stay intact.                                         |
@@ -164,7 +164,7 @@ Express-only app never loads NestJS code, and vice-versa. Third-party loggers an
 frameworks are **`peerDependencies`** (optional) — never hard dependencies.
 
 ```
-@pentastack/sdk
+ravyn
 ├── package.json            # exports map: ".", "./express", "./nestjs"
 ├── tsup.config.ts          # dual ESM + CJS build
 └── src
@@ -227,11 +227,11 @@ frameworks are **`peerDependencies`** (optional) — never hard dependencies.
     ├── integrations/
     │   ├── integration.ts      # Integration (port)
     │   ├── express/
-    │   │   ├── index.ts            # subpath: @pentastack/sdk/express
+    │   │   ├── index.ts            # subpath: ravyn/express
     │   │   └── express-integration.ts
     │   └── nestjs/
-    │       ├── index.ts            # subpath: @pentastack/sdk/nestjs
-    │       ├── pentastack.module.ts
+    │       ├── index.ts            # subpath: ravyn/nestjs
+    │       ├── ravyn.module.ts
     │       └── nest-integration.ts
     │
     └── foundation/
@@ -711,7 +711,7 @@ the host, because it's setup-time and developer-facing.
 ```ts
 // SdkOptions — what the user passes (all but dsn optional)
 init({
-  dsn: 'https://<publicKey>@ingest.pentastack.io/<projectId>',
+  dsn: 'https://<publicKey>@ingest.ravyn.io/<projectId>',
   environment: 'production',
   release: 'api@1.4.2',
   enabled: true,

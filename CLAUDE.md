@@ -4,8 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-The **Pentastack Node.js SDK** (`@pentastack/sdk`) — a TypeScript client that instruments a
-Node.js app and ships four telemetry signals (logs, errors, traces, metrics) to the Pentastack
+The **Ravyn Node.js SDK** (`ravyn`) — a TypeScript client that instruments a
+Node.js app and ships four telemetry signals (logs, errors, traces, metrics) to the Ravyn
 ingestion gateway. _Capture → process → deliver_, without ever crashing the host.
 
 The repo is **docs-first and currently greenfield**: only `docs/` exists. `docs/ARCHITECTURE.md`

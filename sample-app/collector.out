@@ -1,0 +1,60 @@
+[collector] listening on http://localhost:9008
+[collector] +40 event(s) from @pentastack/sdk@0.0.0
+  metric runtime.event_loop.lag = 20.12766633558442 ms
+  metric runtime.memory.heap_used = 26574768 By
+  metric runtime.memory.rss = 115572736 By
+  metric runtime.cpu.time = 1.155209 s
+  metric runtime.event_loop.lag = 20.126887596427224 ms
+  metric runtime.memory.heap_used = 26055576 By
+  metric runtime.memory.rss = 115572736 By
+  metric runtime.cpu.time = 1.169298 s
+  metric runtime.event_loop.lag = 20.126265902159325 ms
+  metric runtime.memory.heap_used = 26517272 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.188503 s
+  metric runtime.event_loop.lag = 20.125770199384323 ms
+  metric runtime.memory.heap_used = 26651000 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.199534 s
+  metric runtime.event_loop.lag = 20.124995746520987 ms
+  metric runtime.memory.heap_used = 26496312 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.225769 s
+  metric runtime.event_loop.lag = 20.124681732751874 ms
+  metric runtime.memory.heap_used = 26626048 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.240745 s
+  metric runtime.event_loop.lag = 20.124212135770236 ms
+  metric runtime.memory.heap_used = 26500800 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.263621 s
+  metric runtime.event_loop.lag = 20.12339766719627 ms
+  metric runtime.memory.heap_used = 26629624 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.277127 s
+  metric runtime.event_loop.lag = 20.1229530749226 ms
+  metric runtime.memory.heap_used = 27024056 By
+  metric runtime.memory.rss = 115703808 By
+  metric runtime.cpu.time = 1.298168 s
+  metric runtime.event_loop.lag = 20.12258463916281 ms
+  metric runtime.memory.heap_used = 26597752 By
+  metric runtime.memory.rss = 115834880 By
+  metric runtime.cpu.time = 1.313364 s
+[collector] +1 event(s) from @pentastack/sdk@0.0.0
+  log    [console] cjs up on 3009
+[collector] +8 event(s) from @pentastack/sdk@0.0.0
+  metric runtime.event_loop.lag = 20.122027211151465 ms
+  metric runtime.memory.heap_used = 27037768 By
+  metric runtime.memory.rss = 115965952 By
+  metric runtime.cpu.time = 1.330093 s
+  metric runtime.event_loop.lag = 20.12183549252587 ms
+  metric runtime.memory.heap_used = 27111608 By
+  metric runtime.memory.rss = 115965952 By
+  metric runtime.cpu.time = 1.341192 s
+[collector] +6 event(s) from @pentastack/sdk@0.0.0
+  span   GET / 6.038330078125ms  (root)
+  span   request handler - / 3.635498046875ms  (child)
+  span   GET / 0.73193359375ms  (root)
+  span   request handler - / 0.5087890625ms  (child)
+  span   GET / 0.82373046875ms  (root)
+  span   request handler - / 0.64306640625ms  (child)

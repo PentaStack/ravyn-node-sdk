@@ -12,14 +12,14 @@ export class Diagnostics {
     if (!this.enabled) {
       return;
     }
-    this.write(this.redact(`[pentastack] ${this.describe(error)}\n`));
+    this.write(this.redact(`[ravyn] ${this.describe(error)}\n`));
   }
 
   warn(message: string): void {
     if (!this.enabled) {
       return;
     }
-    this.write(this.redact(`[pentastack] ${message}\n`));
+    this.write(this.redact(`[ravyn] ${message}\n`));
   }
 
   get errorCount(): number {

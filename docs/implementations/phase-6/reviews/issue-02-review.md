@@ -37,9 +37,9 @@ same-process-collector artifact, absent in the real separate-process deployment.
 
 ### [GOOD] Deletion over neutering (R1/R2)
 
-`ExpressIntegration.middleware()`, `PentastackInterceptor`, and `createRequestSpanContext` were
+`ExpressIntegration.middleware()`, `RavynInterceptor`, and `createRequestSpanContext` were
 **deleted**, not gated. `ExpressIntegration` keeps only `errorHandler` + lifecycle;
-`NestIntegration`/`PentastackModule` keep only the exception filter. Less code, no dead
+`NestIntegration`/`RavynModule` keep only the exception filter. Less code, no dead
 flexibility. `Randomness.bytes` was left untouched (still injected into `createSdk`; churning it
 across the interface + two fakes for zero behavior change would be the opposite of lazy).
 
@@ -74,8 +74,8 @@ full rewrite — the smallest honest fix.
 1. `package.json` — instrumentation deps + `trace-demo` script
 2. `src/tracing/tracing-bridge.ts` — register/unregister instrumentation; no propagator
 3. `src/integrations/express/express-integration.ts` — middleware removed
-4. `src/integrations/nestjs/nest-integration.ts` + `pentastack.module.ts` — interceptor removed
-5. (deleted) `pentastack-interceptor.ts`, `request-span-context.ts`
+4. `src/integrations/nestjs/nest-integration.ts` + `ravyn.module.ts` — interceptor removed
+5. (deleted) `ravyn-interceptor.ts`, `request-span-context.ts`
 6. `scripts/trace-demo.cjs` — plain-node auto-instrumentation demo
 7. `tests/integration/traces.test.ts` — correlation + W3C (jest)
 8. `tests/integration/request-context.test.ts` — migrated to real spans

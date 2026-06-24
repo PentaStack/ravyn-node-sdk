@@ -3,8 +3,8 @@ import { Dsn } from '../../src/config/dsn';
 
 describe('Dsn', () => {
   it('parses an https endpoint and public key', () => {
-    const dsn = new Dsn('https://key@ingest.pentastack.io/1');
-    expect(dsn.endpoint).toBe('https://ingest.pentastack.io');
+    const dsn = new Dsn('https://key@ingest.ravyn.io/1');
+    expect(dsn.endpoint).toBe('https://ingest.ravyn.io');
     expect(dsn.publicKey).toBe('key');
   });
 
@@ -22,12 +22,12 @@ describe('Dsn', () => {
   });
 
   it('rejects http for non-loopback hosts', () => {
-    expect(() => new Dsn('http://key@ingest.pentastack.io/1')).toThrow(
+    expect(() => new Dsn('http://key@ingest.ravyn.io/1')).toThrow(
       ConfigError
     );
   });
 
   it('rejects a DSN without a public key', () => {
-    expect(() => new Dsn('https://ingest.pentastack.io/1')).toThrow(ConfigError);
+    expect(() => new Dsn('https://ingest.ravyn.io/1')).toThrow(ConfigError);
   });
 });

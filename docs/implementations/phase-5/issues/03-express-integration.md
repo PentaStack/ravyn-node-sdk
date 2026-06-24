@@ -58,7 +58,7 @@ export function createRequestSpanContext(randomness: Randomness): SpanContext {
   2. Always calls `next(err)` — even if `captureException` throws (wrapped in `guard()`).
   - The host's error handling chain is never broken.
 
-**`src/integrations/express/index.ts`** — subpath entry `@pentastack/sdk/express`:
+**`src/integrations/express/index.ts`** — subpath entry `ravyn/express`:
 
 ```ts
 export { ExpressIntegration } from './express-integration';
@@ -123,7 +123,7 @@ Uses `supertest` for in-process HTTP (no open ports, no external network).
   `integration-contract.test.ts`.
 - [ ] E2E: `log.context.traceId === error.context.traceId` and both match
   `/^[a-f0-9]{32}$/` — asserted by `request-context.test.ts`.
-- [ ] `@pentastack/sdk/express` subpath resolves and re-exports `ExpressIntegration`.
+- [ ] `ravyn/express` subpath resolves and re-exports `ExpressIntegration`.
 - [ ] `npm run build` and `npm run typecheck` are clean (including the new entry point).
 - [ ] All Phase 1-4 tests pass unchanged.
 - [ ] Strongly typed (no `any`, no `as`), no comments, one thing per file.

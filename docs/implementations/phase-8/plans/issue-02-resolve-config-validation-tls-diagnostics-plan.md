@@ -185,7 +185,7 @@ export function resolveConfig(options: SdkOptions): SdkConfig {
 
 ### Group A — `validateOptions` (`tests/config/validate-options.test.ts`)
 
-Helper: `valid = { dsn: 'https://key@ingest.pentastack.io/1' }` — a minimal options object each case
+Helper: `valid = { dsn: 'https://key@ingest.ravyn.io/1' }` — a minimal options object each case
 spreads onto.
 
 **Slice 1 — ratio out of range throws.** RED:

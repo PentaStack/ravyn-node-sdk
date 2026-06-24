@@ -1,8 +1,8 @@
 import type { ArgumentsHost, ContextType } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { NestIntegration } from '../../src/integrations/nestjs/nest-integration';
-import { PentastackExceptionFilter } from '../../src/integrations/nestjs/pentastack-exception-filter';
-import { PentastackModule } from '../../src/integrations/nestjs/pentastack.module';
+import { RavynExceptionFilter } from '../../src/integrations/nestjs/ravyn-exception-filter';
+import { RavynModule } from '../../src/integrations/nestjs/ravyn.module';
 import { describeIntegrationContract } from './integration-contract.test';
 import { FixedRandomness } from '../support/fixed-randomness';
 import { createSdk, Sdk } from '../../src/sdk';
@@ -37,11 +37,11 @@ function realSdk(): Sdk {
   });
 }
 
-describe('PentastackExceptionFilter', () => {
+describe('RavynExceptionFilter', () => {
   it('forwards the exception to the live sdk and re-throws it', async () => {
     const sdk = realSdk();
     const spy = jest.spyOn(sdk, 'captureException');
-    const filter = new PentastackExceptionFilter(() => sdk);
+    const filter = new RavynExceptionFilter(() => sdk);
     const err = new Error('boom');
     expect(() => filter.catch(err, stubHost)).toThrow(err);
     expect(spy).toHaveBeenCalledWith(err);
@@ -53,7 +53,7 @@ describe('PentastackExceptionFilter', () => {
     jest.spyOn(sdk, 'captureException').mockImplementation(() => {
       throw new Error('sdk fault');
     });
-    const filter = new PentastackExceptionFilter(() => sdk);
+    const filter = new RavynExceptionFilter(() => sdk);
     const err = new Error('boom');
     expect(() => filter.catch(err, stubHost)).toThrow(err);
     await sdk.shutdown();
@@ -85,18 +85,18 @@ describe('NestIntegration', () => {
   describeIntegrationContract('NestIntegration', () => new NestIntegration());
 });
 
-describe('PentastackModule', () => {
+describe('RavynModule', () => {
   it('forRoot returns a DynamicModule registering APP_FILTER', () => {
     const integration = new NestIntegration();
-    const dynamicModule = PentastackModule.forRoot(integration);
-    expect(dynamicModule.module).toBe(PentastackModule);
+    const dynamicModule = RavynModule.forRoot(integration);
+    expect(dynamicModule.module).toBe(RavynModule);
     const tokens = (dynamicModule.providers ?? []).map((p) => ('provide' in p ? p.provide : undefined));
     expect(tokens).toContain(APP_FILTER);
   });
 
   it('wires the integration exception filter instance', () => {
     const integration = new NestIntegration();
-    const dynamicModule = PentastackModule.forRoot(integration);
+    const dynamicModule = RavynModule.forRoot(integration);
     const values = (dynamicModule.providers ?? [])
       .filter((p) => 'useValue' in p)
       .map((p) => ('useValue' in p ? p.useValue : undefined));

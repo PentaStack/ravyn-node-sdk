@@ -7,6 +7,9 @@ const sdk = init({
   service: 'sample-app',
   environment: 'development',
   release: 'sample-app@1.0.0',
+  metrics: {
+    intervalMs: 500,
+  },
 });
 
 if (!sdk) {
@@ -33,9 +36,13 @@ try {
   captureException(error);
 }
 
-flush().then(() => {
-  process.stderr.write('[app] flushed logs + caught error to collector\n');
-  setTimeout(() => {
-    throw new Error('uncaught crash — boom');
-  }, 50);
-});
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+sleep(700)
+  .then(() => flush())
+  .then(() => {
+    process.stderr.write('[app] flushed logs + caught error + runtime metrics to collector\n');
+    setTimeout(() => {
+      throw new Error('uncaught crash — boom');
+    }, 50);
+  });

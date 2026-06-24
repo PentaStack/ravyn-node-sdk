@@ -86,7 +86,7 @@ export function describeLogSourceContract(name: string, factory: () => LogSource
 // src/foundation/diagnostics.ts  (Issue 2)  — warn() exists, used by the load-order guard
 warn(message: string): void {
   if (!this.enabled) return;
-  this.write(this.redact(`[pentastack] ${message}\n`));
+  this.write(this.redact(`[ravyn] ${message}\n`));
 }
 ```
 

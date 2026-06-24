@@ -8,7 +8,7 @@ import { InMemoryExporter } from '../../src/delivery/in-memory-exporter';
 
 function testConfig() {
   return resolveConfig({
-    dsn: 'https://key@ingest.pentastack.io/1',
+    dsn: 'https://key@ingest.ravyn.io/1',
     service: 'checkout',
     environment: 'test',
   });

@@ -714,7 +714,7 @@ describe('flaky delivery')
       export: async () => ({ ok: !shouldFail })
     }
     const config = resolveConfig({
-      dsn: 'https://key@ingest.pentastack.io/1',
+      dsn: 'https://key@ingest.ravyn.io/1',
       transport: {
         retry:   { maxAttempts: 1, baseDelayMs: 100, maxDelayMs: 100 },
         breaker: { failureThreshold: 1, cooldownMs: 5_000 },

@@ -25,7 +25,7 @@ describe('walking skeleton', () => {
     const clock = new FakeClock(1000);
     const exporter = new InMemoryExporter();
     const config = resolveConfig({
-      dsn: 'https://key@ingest.pentastack.io/1',
+      dsn: 'https://key@ingest.ravyn.io/1',
       service: 'checkout',
       environment: 'test',
     });

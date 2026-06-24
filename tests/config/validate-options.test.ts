@@ -2,7 +2,7 @@ import { ConfigError } from '../../src/config/config-error';
 import { resolveConfig } from '../../src/config/resolve-config';
 import { validateOptions } from '../../src/config/validate-options';
 
-const valid = { dsn: 'https://key@ingest.pentastack.io/1' };
+const valid = { dsn: 'https://key@ingest.ravyn.io/1' };
 
 describe('validateOptions', () => {
   it('rejects ratios outside [0, 1]', () => {

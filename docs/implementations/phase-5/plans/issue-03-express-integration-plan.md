@@ -115,7 +115,7 @@ export class InMemoryExporter implements Exporter {
 
 ### What does NOT ship (deferred to Issue 4 / later)
 
-- `NestIntegration`, `PentastackModule`, `src/integrations/nestjs/*`, NestJS peer deps, the
+- `NestIntegration`, `RavynModule`, `src/integrations/nestjs/*`, NestJS peer deps, the
   `src/integrations/nestjs/index.ts` tsup entry, `nest-integration.test.ts` → **Issue 4**.
 - Any `sdk.ts` change (auto-detect, integration registry, teardown-in-Lifecycle) → not in Phase 5
   (README convention 4 — explicit user wiring).
@@ -265,9 +265,9 @@ closes that false-positive. (With `FixedRandomness(1)` the value is `'01'.repeat
 ### 8. `package.json` `exports` map gains `"./express"` (tsup entry alone is insufficient)
 
 **Chosen:** add a `"./express"` conditional export pointing at the built artifacts plus the tsup
-entry. The acceptance criterion "`@pentastack/sdk/express` subpath resolves and re-exports
+entry. The acceptance criterion "`ravyn/express` subpath resolves and re-exports
 `ExpressIntegration`" requires Node's resolver to find the subpath — `tsup` only **emits** the files;
-the `exports` map is what makes `import … from '@pentastack/sdk/express'` resolve.
+the `exports` map is what makes `import … from 'ravyn/express'` resolve.
 
 ```jsonc
 "exports": {
@@ -707,7 +707,7 @@ it('correlates a log and an error from the same request under one traceId', asyn
   const clock = new FakeClock(1000);
   const exporter = new InMemoryExporter();
   const sdk = createSdk(
-    resolveConfig({ dsn: 'https://key@ingest.pentastack.io/1', service: 'checkout', environment: 'test' }),
+    resolveConfig({ dsn: 'https://key@ingest.ravyn.io/1', service: 'checkout', environment: 'test' }),
     { clock, exporter, randomness: new FixedRandomness(1),
       signals: new FakeProcessSignals(), processErrors: new FakeProcessErrors(), processExit: new FakeProcessExit() }
   );
@@ -765,7 +765,7 @@ reused by Issue 4's E2E, lift them into `tests/support/decoded-envelope.ts` (tes
 2. `tsup.config.ts`: add `'src/integrations/express/index.ts'` to `entry`.
 3. `npm run build` → confirm `dist/integrations/express/index.{js,cjs,d.ts}` emitted; adjust the
    `exports` paths if tsup's output layout differs.
-4. Smoke-resolve the subpath: a throwaway `node -e "require('@pentastack/sdk/express')"` (CJS) and
+4. Smoke-resolve the subpath: a throwaway `node -e "require('ravyn/express')"` (CJS) and
    an ESM import resolve and expose `ExpressIntegration`. (Or assert via a build-output check.)
 
 **Regression gate (not a new test):** `npm run typecheck` then `npm test`. All Phase 1–5 tests pass
@@ -782,7 +782,7 @@ and `tests/processing/context-enricher.test.ts` still pass.
 | `src/integrations/integration.ts` | `Integration` port — `name`, `setup(sdk)`, `teardown()` |
 | `src/integrations/request-span-context.ts` | `createRequestSpanContext(randomness)` — W3C `SpanContext` |
 | `src/integrations/express/express-integration.ts` | `ExpressIntegration implements Integration` — `middleware()` + `errorHandler()`, guarded |
-| `src/integrations/express/index.ts` | subpath barrel `@pentastack/sdk/express` |
+| `src/integrations/express/index.ts` | subpath barrel `ravyn/express` |
 | `tests/integrations/integration-contract.test.ts` | exported `describeIntegrationContract` + ExpressIntegration leg (Slices 1–2) |
 | `tests/integrations/express-integration.test.ts` | unit: middleware opens context, errorHandler forwards + next (Slices 3–5) |
 | `tests/integration/request-context.test.ts` | E2E: real Express → same traceId (Slice 6) |
@@ -814,7 +814,7 @@ npm run build                                      # tsup — ESM + CJS + .d.ts;
 Then verify the subpath resolves against the build output:
 
 ```
-node -e "const m = require('@pentastack/sdk/express'); if (typeof m.ExpressIntegration !== 'function') process.exit(1)"
+node -e "const m = require('ravyn/express'); if (typeof m.ExpressIntegration !== 'function') process.exit(1)"
 ```
 
 Targeted runs used while developing:
@@ -835,7 +835,7 @@ npx jest tests/integration/request-context.test.ts          # Slice 6 — E2E sa
 | `ExpressIntegration.errorHandler()` calls `sdk.captureException(err)` and always `next(err)` — spec #6 | Slices 4 + 5 (incl. throwing-captureException case) |
 | `describeIntegrationContract` passes for `ExpressIntegration` — spec #5 | Slices 1–2 |
 | E2E `log.context.traceId === error.context.traceId`, both `/^[a-f0-9]{32}$/`, non-zero — spec #8 | Slice 6 |
-| `@pentastack/sdk/express` subpath resolves and re-exports `ExpressIntegration` — spec #10 | Slice 7 (`exports` map + build + node resolve smoke) + Decision 8 |
+| `ravyn/express` subpath resolves and re-exports `ExpressIntegration` — spec #10 | Slice 7 (`exports` map + build + node resolve smoke) + Decision 8 |
 | `npm run build` / `npm run typecheck` clean (incl. new entry) — spec #1 | Acceptance gate |
 | All Phase 1–4(–5) tests pass unchanged — spec #9 | Slice 7 regression gate (no existing `src`/fixture touched) |
 | Strongly typed (no `any`/`as`), no comments, one thing per file | Decisions 5, 6 (real Sdk + spy, type-only express import); all files reviewed vs CLAUDE.md |

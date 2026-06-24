@@ -23,7 +23,7 @@ entry points.
    signature unchanged per `Integration` port contract; `Randomness` arrives at construction
    time (DI principle 3).
 4. **Integrations wired explicitly by the user** — `createSdk` does not auto-detect Express
-   or NestJS. User imports from `@pentastack/sdk/express`, constructs `ExpressIntegration`,
+   or NestJS. User imports from `ravyn/express`, constructs `ExpressIntegration`,
    and wires `app.use(integration.middleware())`.
 
 ## Issues (dependency order)
@@ -45,10 +45,10 @@ entry points.
         ↓
 3 · Integration port + ExpressIntegration + E2E test
     (Integration interface, ExpressIntegration, request-span-context helper,
-     subpath @pentastack/sdk/express, E2E: log + throw → same traceId)
+     subpath ravyn/express, E2E: log + throw → same traceId)
         ↓
 4 · NestIntegration + subpath exports
-    (NestIntegration, PentastackModule, subpath @pentastack/sdk/nestjs,
+    (NestIntegration, RavynModule, subpath ravyn/nestjs,
      NestJS peerDependencies)
 ```
 

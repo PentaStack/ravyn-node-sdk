@@ -151,7 +151,7 @@ Deliberately **out of scope for Issue 2** (locked by spec / README — later Pha
 - **`ExpressIntegration` + `src/integrations/express/index.ts` + `createRequestSpanContext`** —
   Issue 3. The E2E `tests/integration/request-context.test.ts` (real Express → same `traceId`) is
   Issue 3's deliverable, not this one.
-- **`NestIntegration` / `PentastackModule` / `@pentastack/sdk/nestjs`** — Issue 4.
+- **`NestIntegration` / `RavynModule` / `ravyn/nestjs`** — Issue 4.
 - **`Randomness.bytes(n)`** — already landed in Issue 1; not touched here (the enricher needs no
   randomness — it only *reads* an existing span context, never generates one).
 - **Removing the per-source `context: { service, environment }`** — the issue explicitly defers

@@ -32,7 +32,7 @@ describe('Diagnostics', () => {
   it('never leaks the dsn or public key', () => {
     const write = jest.fn();
     const publicKey = 'supersecretpublickey';
-    const endpoint = 'https://ingest.pentastack.io';
+    const endpoint = 'https://ingest.ravyn.io';
     const diagnostics = new Diagnostics(true, write, [publicKey, endpoint]);
 
     diagnostics.record(new Error(`export failed for ${publicKey} at ${endpoint}/1`));
@@ -46,7 +46,7 @@ describe('Diagnostics', () => {
   it('never leaks the dsn or public key through warn', () => {
     const write = jest.fn();
     const publicKey = 'supersecretpublickey';
-    const endpoint = 'https://ingest.pentastack.io';
+    const endpoint = 'https://ingest.ravyn.io';
     const diagnostics = new Diagnostics(true, write, [publicKey, endpoint]);
 
     diagnostics.warn(`retry to ${endpoint}/1 with ${publicKey}`);

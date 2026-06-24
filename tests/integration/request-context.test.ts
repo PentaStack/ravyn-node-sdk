@@ -49,7 +49,7 @@ describe('request-context E2E', () => {
     const clock = new FakeClock(1000);
     const exporter = new InMemoryExporter();
     const sdk = createSdk(
-      resolveConfig({ dsn: 'https://key@ingest.pentastack.io/1', service: 'checkout', environment: 'test' }),
+      resolveConfig({ dsn: 'https://key@ingest.ravyn.io/1', service: 'checkout', environment: 'test' }),
       {
         clock,
         exporter,

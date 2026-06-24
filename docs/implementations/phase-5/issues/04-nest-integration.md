@@ -5,10 +5,10 @@
 ## What to build
 
 The NestJS adapter behind the `Integration` port, a NestJS module for clean registration,
-and the `@pentastack/sdk/nestjs` subpath export. The contract suite from Issue 3 runs against
+and the `ravyn/nestjs` subpath export. The contract suite from Issue 3 runs against
 `NestIntegration` here.
 
-**`PentastackInterceptor`** (internal, lives in `nest-integration.ts` or its own file):
+**`RavynInterceptor`** (internal, lives in `nest-integration.ts` or its own file):
 
 - Implements NestJS `NestInterceptor`.
 - Constructor: `(private readonly randomness: Randomness)` — takes `Randomness` for span
@@ -19,7 +19,7 @@ and the `@pentastack/sdk/nestjs` subpath export. The contract suite from Issue 3
   3. Returns the observable wrapped in `otelContext.with(ctx, () => next.handle())` so the
      async chain inherits the span context.
 
-**`PentastackExceptionFilter`** (internal):
+**`RavynExceptionFilter`** (internal):
 
 - Implements NestJS `ExceptionFilter`.
 - Constructor: `(private sdk: Sdk | undefined)`.
@@ -36,22 +36,22 @@ and the `@pentastack/sdk/nestjs` subpath export. The contract suite from Issue 3
 - `readonly name = 'nestjs'`.
 - `setup(sdk: Sdk): void` — stores sdk; exposes it to the exception filter.
 - `teardown(): void` — clears sdk reference.
-- `getInterceptor(): PentastackInterceptor` — returns the interceptor (for use in
-  `PentastackModule`).
-- `getExceptionFilter(): PentastackExceptionFilter` — returns the exception filter.
+- `getInterceptor(): RavynInterceptor` — returns the interceptor (for use in
+  `RavynModule`).
+- `getExceptionFilter(): RavynExceptionFilter` — returns the exception filter.
 
-**`PentastackModule`** (`src/integrations/nestjs/pentastack.module.ts`):
+**`RavynModule`** (`src/integrations/nestjs/ravyn.module.ts`):
 
 - A NestJS `@Module({})` that uses `APP_INTERCEPTOR` and `APP_FILTER` providers to register
-  `PentastackInterceptor` and `PentastackExceptionFilter` globally.
+  `RavynInterceptor` and `RavynExceptionFilter` globally.
 - `static forRoot(integration: NestIntegration): DynamicModule` — factory method that wires
   the interceptor and filter using the provided integration instance.
 
-**`src/integrations/nestjs/index.ts`** — subpath entry `@pentastack/sdk/nestjs`:
+**`src/integrations/nestjs/index.ts`** — subpath entry `ravyn/nestjs`:
 
 ```ts
 export { NestIntegration } from './nest-integration';
-export { PentastackModule } from './pentastack.module';
+export { RavynModule } from './ravyn.module';
 ```
 
 **`package.json` additions:**
@@ -66,24 +66,24 @@ export { PentastackModule } from './pentastack.module';
 
 **NestIntegration unit tests** (`tests/integrations/nest-integration.test.ts`):
 
-- `PentastackInterceptor.intercept` opens OTel context: inside the observable, `ContextAccessor`
+- `RavynInterceptor.intercept` opens OTel context: inside the observable, `ContextAccessor`
   returns a non-null span context.
-- `PentastackExceptionFilter.catch` calls `sdk.captureException(exception)`.
-- `PentastackExceptionFilter.catch` does not swallow the exception (re-throws or responds).
+- `RavynExceptionFilter.catch` calls `sdk.captureException(exception)`.
+- `RavynExceptionFilter.catch` does not swallow the exception (re-throws or responds).
 - `NestIntegration` passes `describeIntegrationContract` — run the same helper from Issue 3.
 
 ## Acceptance criteria
 
 - [ ] `NestIntegration` implements `Integration` (`name`, `setup`, `teardown`) and passes
   `describeIntegrationContract` — asserted by `integration-contract.test.ts`.
-- [ ] `PentastackInterceptor` opens an OTel context so `ContextAccessor.getSpanContext()`
+- [ ] `RavynInterceptor` opens an OTel context so `ContextAccessor.getSpanContext()`
   returns non-null inside the observable — asserted by `nest-integration.test.ts`.
-- [ ] `PentastackExceptionFilter.catch` calls `sdk.captureException(exception)` and does not
+- [ ] `RavynExceptionFilter.catch` calls `sdk.captureException(exception)` and does not
   swallow the exception — asserted by `nest-integration.test.ts`.
-- [ ] `PentastackModule.forRoot(integration)` returns a valid NestJS `DynamicModule` with
+- [ ] `RavynModule.forRoot(integration)` returns a valid NestJS `DynamicModule` with
   `APP_INTERCEPTOR` and `APP_FILTER` providers.
-- [ ] `@pentastack/sdk/nestjs` subpath resolves and re-exports `NestIntegration` and
-  `PentastackModule`.
+- [ ] `ravyn/nestjs` subpath resolves and re-exports `NestIntegration` and
+  `RavynModule`.
 - [ ] NestJS peer dependencies (`@nestjs/common`, `@nestjs/core`, `reflect-metadata`) are in
   `peerDependencies`; NestJS packages are in `devDependencies` for tests.
 - [ ] `tsup.config.ts` includes both `express/index.ts` and `nestjs/index.ts` entry points.

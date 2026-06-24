@@ -59,17 +59,17 @@ criteria below all pass.
   - `errorHandler()` — returns an Express `ErrorRequestHandler` that (a) emits the error to
     the sdk via `sdk.captureException(err)` and (b) calls `next(err)` so the host's own error
     handler still runs.
-- `src/integrations/express/index.ts` — subpath entry `@pentastack/sdk/express`; re-exports
+- `src/integrations/express/index.ts` — subpath entry `ravyn/express`; re-exports
   `ExpressIntegration`.
 - `NestIntegration` (`src/integrations/nestjs/nest-integration.ts`) — implements
-  `Integration`. Provides two artifacts: a `PentastackInterceptor` (NestJS `NestInterceptor`)
+  `Integration`. Provides two artifacts: a `RavynInterceptor` (NestJS `NestInterceptor`)
   that opens the OTel context per request using `createRequestSpanContext`, and a
-  `PentastackExceptionFilter` (NestJS `ExceptionFilter`) that calls
+  `RavynExceptionFilter` (NestJS `ExceptionFilter`) that calls
   `sdk.captureException(err)`. `setup` stores sdk/randomness; `teardown` clears them.
-- `PentastackModule` (`src/integrations/nestjs/pentastack.module.ts`) — a NestJS `Module`
+- `RavynModule` (`src/integrations/nestjs/ravyn.module.ts`) — a NestJS `Module`
   that registers the interceptor and exception filter globally.
-- `src/integrations/nestjs/index.ts` — subpath entry `@pentastack/sdk/nestjs`; re-exports
-  `NestIntegration`, `PentastackModule`.
+- `src/integrations/nestjs/index.ts` — subpath entry `ravyn/nestjs`; re-exports
+  `NestIntegration`, `RavynModule`.
 - `createSdk` wiring — `ContextEnricher` first in the `Pipeline`; `AsyncLocalStorage`
   context manager registered; integrations tear down on shutdown.
 - `tsup.config.ts` updated — add `src/integrations/express/index.ts` and
@@ -148,11 +148,11 @@ src/
     request-span-context.ts           # createRequestSpanContext helper          (NEW)
     express/
       express-integration.ts          # ExpressIntegration                      (NEW)
-      index.ts                        # subpath @pentastack/sdk/express         (NEW)
+      index.ts                        # subpath ravyn/express         (NEW)
     nestjs/
       nest-integration.ts             # NestIntegration                         (NEW)
-      pentastack.module.ts            # PentastackModule                        (NEW)
-      index.ts                        # subpath @pentastack/sdk/nestjs          (NEW)
+      ravyn.module.ts            # RavynModule                        (NEW)
+      index.ts                        # subpath ravyn/nestjs          (NEW)
   sdk.ts                              # + ContextEnricher in Pipeline,
                                       #   AsyncLocalStorageContextManager reg,
                                       #   integrations teardown in Lifecycle    (extended)
@@ -415,8 +415,8 @@ export interface Integration {
    and both are 32-char non-zero hex strings.
 9. **No regressions:** all Phase 1-4 tests pass unchanged; `ContextEnricher` now produces
    non-null `context.service` on every event (previously set by individual sources).
-10. **Subpath exports:** `import { ExpressIntegration } from '@pentastack/sdk/express'` and
-    `import { NestIntegration } from '@pentastack/sdk/nestjs'` resolve correctly in both ESM
+10. **Subpath exports:** `import { ExpressIntegration } from 'ravyn/express'` and
+    `import { NestIntegration } from 'ravyn/nestjs'` resolve correctly in both ESM
     and CJS.
 
 ## Open Questions
@@ -448,6 +448,6 @@ export interface Integration {
    `ExpressIntegration` when `express` is detected in `require.cache` (like Pino/Winston
    sources in Phase 4)? Or does the user explicitly call `sdk.addIntegration(integration)`?
    **Recommendation: explicit user wiring for Phase 5.** The user imports from
-   `@pentastack/sdk/express` and wires `app.use(integration.middleware())`. Auto-wiring an HTTP
+   `ravyn/express` and wires `app.use(integration.middleware())`. Auto-wiring an HTTP
    framework is more invasive than auto-wiring a logger — the user controls Express
    middleware ordering. Document in the sample app.

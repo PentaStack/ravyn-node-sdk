@@ -1,7 +1,7 @@
 import { resolveConfig } from '../../src/config/resolve-config';
 
 describe('resolveConfig sampling', () => {
-  const dsn = 'https://key@ingest.pentastack.io/1';
+  const dsn = 'https://key@ingest.ravyn.io/1';
 
   it('defaults sampleRate to 1 when no sampling block is given', () => {
     expect(resolveConfig({ dsn }).sampleRate).toBe(1);

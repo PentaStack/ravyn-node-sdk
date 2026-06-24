@@ -17,7 +17,7 @@ Mechanical checks all green: `npm run typecheck` clean, `npm run build` emits bo
 ### Critical (must fix before Phase 5 is declared done)
 
 **C1 — Exception filter re-throw bypasses NestJS default handling; spec intent unmet.**
-`src/integrations/nestjs/pentastack-exception-filter.ts:6-13`
+`src/integrations/nestjs/ravyn-exception-filter.ts:6-13`
 
 The filter is `@Catch()` (no args) and registered globally via `APP_FILTER`. Its
 `catch()` re-throws (`throw exception;`, line 12). The spec (`04-nest-integration.md:28-31`,
@@ -53,7 +53,7 @@ import { BaseExceptionFilter } from '@nestjs/core';
 import type { ArgumentsHost } from '@nestjs/common';
 
 @Catch()
-export class PentastackExceptionFilter extends BaseExceptionFilter {
+export class RavynExceptionFilter extends BaseExceptionFilter {
   constructor(private readonly resolveSdk: () => Sdk | undefined) {
     super();
   }
@@ -81,7 +81,7 @@ typed stubs or a small typed helper.
 `tests/integrations/nest-integration.test.ts:37-50`. The handler reads the span context
 synchronously inside `subscribe`. The whole point of the `new Observable(sub =>
 context.with(ctx, () => next.handle().subscribe(sub)))` shape
-(`pentastack-interceptor.ts:18-20`) is to hold context across the async chain. The test
+(`ravyn-interceptor.ts:18-20`) is to hold context across the async chain. The test
 never crosses an `await`/microtask boundary, so it doesn't prove what it's meant to.
 Adequate for the literal acceptance bullet, but add an async-handler case to actually
 exercise propagation.
@@ -97,7 +97,7 @@ introduced cause. Not an Issue 4 defect — track separately if the suite is eve
 leak-clean.
 
 **N2 — `_executionContext` / `_host` underscore-prefixed unused params.**
-`pentastack-interceptor.ts:11`, `pentastack-exception-filter.ts:10`. Consistent with the
+`ravyn-interceptor.ts:11`, `ravyn-exception-filter.ts:10`. Consistent with the
 existing Express adapter's `_req`/`_res` convention; fine. Once C1 lands, `host` becomes
 used and the underscore drops.
 
@@ -110,20 +110,20 @@ used and the underscore drops.
   the test at `:90-102` proves it (no-ops before setup, captures after). Spec doc should
   be amended to match, per CLAUDE.md "keep code and ARCHITECTURE in sync, propose doc
   changes first."
-- **`useValue` provider registration** (`pentastack.module.ts:12-13`). Not just
+- **`useValue` provider registration** (`ravyn.module.ts:12-13`). Not just
   acceptable — necessary. Class-token registration would make Nest try to instantiate
-  `PentastackInterceptor`/`PentastackExceptionFilter`, which need `Randomness` and the
+  `RavynInterceptor`/`RavynExceptionFilter`, which need `Randomness` and the
   sdk getter Nest cannot supply, and would drag in `emitDecoratorMetadata`. `useValue`
   with the integration-built instances is the right call.
 - **`@Catch()` with no args** correctly selects all exceptions (verified above). Correct
   for a catch-all filter — the bug is the `throw`, not the decorator.
-- **Naming.** `PentastackInterceptor`, `PentastackExceptionFilter`, `PentastackModule`
+- **Naming.** `RavynInterceptor`, `RavynExceptionFilter`, `RavynModule`
   are NestJS framework role names (NestInterceptor / ExceptionFilter / Module), not GoF
   pattern suffixes. Not a CLAUDE.md naming violation.
 - **One-thing-per-file.** Interceptor, filter, integration, module, and barrel are each
   in their own file. Clean. `NestIntegration` owning both interceptor and filter
   instances is cohesive (single integration surface), not a multi-responsibility smell.
-- **`forRoot()` minimality** (`pentastack.module.ts:8-16`). Nine lines, no speculative
+- **`forRoot()` minimality** (`ravyn.module.ts:8-16`). Nine lines, no speculative
   options bag, no `forRootAsync`, no extra providers/exports. Appropriately lazy. Good.
 - **Peer deps / exports / tsup / decorators config.** All present and correct (see table).
 
@@ -132,10 +132,10 @@ used and the underscore drops.
 | Criterion | Status | Notes |
 | --- | --- | --- |
 | `NestIntegration` implements `Integration` (`name`/`setup`/`teardown`) + passes `describeIntegrationContract` | PASS | `nest-integration.ts:7-32`; contract invoked at `nest-integration.test.ts:111-113`, 3 contract cases green |
-| `PentastackInterceptor` opens OTel context; `ContextAccessor.getSpanContext()` non-null inside observable | PASS | `pentastack-interceptor.ts:11-21`; asserted `nest-integration.test.ts:37-50` (sync path only — see M2) |
-| `PentastackExceptionFilter.catch` calls `sdk.captureException` and does not swallow | PARTIAL / FAIL | Capture: PASS (`:11`, test `:67-75`). "Does not swallow": it throws, but that throw bypasses Nest default handling and hangs the response — spec intent unmet. See **C1** |
-| `PentastackModule.forRoot(integration)` returns valid `DynamicModule` with `APP_INTERCEPTOR` + `APP_FILTER` | PASS | `pentastack.module.ts:8-16`; asserted `nest-integration.test.ts:116-133` |
-| `@pentastack/sdk/nestjs` subpath resolves and re-exports `NestIntegration` + `PentastackModule` | PASS | `package.json:21-25`; `src/integrations/nestjs/index.ts:1-2`; built dts confirms both exports |
+| `RavynInterceptor` opens OTel context; `ContextAccessor.getSpanContext()` non-null inside observable | PASS | `ravyn-interceptor.ts:11-21`; asserted `nest-integration.test.ts:37-50` (sync path only — see M2) |
+| `RavynExceptionFilter.catch` calls `sdk.captureException` and does not swallow | PARTIAL / FAIL | Capture: PASS (`:11`, test `:67-75`). "Does not swallow": it throws, but that throw bypasses Nest default handling and hangs the response — spec intent unmet. See **C1** |
+| `RavynModule.forRoot(integration)` returns valid `DynamicModule` with `APP_INTERCEPTOR` + `APP_FILTER` | PASS | `ravyn.module.ts:8-16`; asserted `nest-integration.test.ts:116-133` |
+| `ravyn/nestjs` subpath resolves and re-exports `NestIntegration` + `RavynModule` | PASS | `package.json:21-25`; `src/integrations/nestjs/index.ts:1-2`; built dts confirms both exports |
 | NestJS peer deps (`@nestjs/common`, `@nestjs/core`, `reflect-metadata`) in `peerDependencies`; packages in `devDependencies` | PASS | `package.json:38-47` (+ `rxjs`, all marked optional `:48-73`); devDeps `:74-92` |
 | `tsup.config.ts` includes both `express/index.ts` and `nestjs/index.ts` entries | PASS | `tsup.config.ts:4` |
 | `npm run build` and `npm run typecheck` clean (both subpaths) | PASS | typecheck clean; build emits nestjs ESM+CJS+dts |

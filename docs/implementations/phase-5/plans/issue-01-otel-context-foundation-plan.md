@@ -216,8 +216,8 @@ later Phase 5 issues; do **not** pull them forward):
 - **`Integration` port** (`src/integrations/integration.ts`) → **Issue 3**.
 - **`createRequestSpanContext`** (`src/integrations/request-span-context.ts`) — the consumer of
   `Randomness.bytes` → **Issue 3**. Issue 1 only *adds* `bytes`; nothing calls it yet.
-- **`ExpressIntegration`**, subpath `@pentastack/sdk/express`, E2E test → **Issue 3**.
-- **`NestIntegration`**, `PentastackModule`, subpath `@pentastack/sdk/nestjs` → **Issue 4**.
+- **`ExpressIntegration`**, subpath `ravyn/express`, E2E test → **Issue 3**.
+- **`NestIntegration`**, `RavynModule`, subpath `ravyn/nestjs` → **Issue 4**.
 - **`tsup.config.ts` entry points** and **`src/index.ts` re-exports** are **untouched** — no
   subpath build entries are added until Issues 3–4 ship the modules they export.
 - **`express` / NestJS `peerDependencies`** → added in Issues 3–4 alongside their integrations.

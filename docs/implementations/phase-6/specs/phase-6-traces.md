@@ -195,7 +195,7 @@ export class OtelSpanExporter implements SpanExporter {
     const events: SpanRecord[] = spans.map(span => this.toSpanRecord(span));
     const envelope: Envelope = Object.freeze({
       sentAt: this.clock.now(),
-      sdk: { name: '@pentastack/sdk', version: '0.1.0' },
+      sdk: { name: 'ravyn', version: '0.1.0' },
       events,
     });
     this.dispatcher.export(envelope).then(

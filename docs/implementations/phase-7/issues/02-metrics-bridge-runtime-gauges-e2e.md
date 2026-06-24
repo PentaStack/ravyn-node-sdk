@@ -35,7 +35,7 @@ demo split.
   2. Create `PeriodicExportingMetricReader` wrapping `OtelMetricExporter(dispatcher, config, diagnostics)`
      with `exportIntervalMillis: config.metrics?.intervalMs ?? 60_000`.
   3. Create `MeterProvider({ resource, readers: [reader] })`.
-  4. `registerRuntimeMetrics(provider.getMeter('@pentastack/sdk'))`.
+  4. `registerRuntimeMetrics(provider.getMeter('ravyn'))`.
 - `forceFlush()` — public passthrough to `provider.forceFlush()` (resolves when no provider),
   so the E2E can flush deterministically.
 - `teardown()` — `await this.forceFlush()` then `await provider.shutdown()` (one flush path,

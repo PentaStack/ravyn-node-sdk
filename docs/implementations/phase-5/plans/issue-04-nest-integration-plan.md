@@ -1,4 +1,4 @@
-# Plan: Issue 4 — `NestIntegration` + `PentastackModule` + `@pentastack/sdk/nestjs` subpath
+# Plan: Issue 4 — `NestIntegration` + `RavynModule` + `ravyn/nestjs` subpath
 
 > Slice of [`../specs/phase-5-request-context.md`](../specs/phase-5-request-context.md).
 > Issue: [`../issues/04-nest-integration.md`](../issues/04-nest-integration.md).
@@ -136,8 +136,8 @@
 
 ## What ships and doesn't
 
-**Ships:** `NestIntegration` (the `Integration` adapter), `PentastackInterceptor`,
-`PentastackExceptionFilter`, `PentastackModule.forRoot(integration)`, the `@pentastack/sdk/nestjs`
+**Ships:** `NestIntegration` (the `Integration` adapter), `RavynInterceptor`,
+`RavynExceptionFilter`, `RavynModule.forRoot(integration)`, the `ravyn/nestjs`
 subpath barrel, the `tsup`/`package.json`/`tsconfig`/`jest.config` wiring, and unit + contract tests.
 
 **Does not ship (out of scope, deferred):**
@@ -154,7 +154,7 @@ subpath barrel, the `tsup`/`package.json`/`tsconfig`/`jest.config` wiring, and u
 
 ## Key design decisions
 
-### 1. `PentastackInterceptor.intercept` wraps `next.handle()` in `new Observable(...)` — NOT `defer`
+### 1. `RavynInterceptor.intercept` wraps `next.handle()` in `new Observable(...)` — NOT `defer`
 
 **Chosen:** subscribe to the inner observable **inside** the `context.with(...)` callback, mirroring
 how `ExpressIntegration` triggers the Express chain synchronously inside `context.with(ctx, next)`:
@@ -226,11 +226,11 @@ the interceptor/filter through DI and never reads param metadata.
 
 **Consequence — minimal decorator surface:**
 
-- `PentastackInterceptor` — **no decorator** (registered as a `useValue` instance; it implements
+- `RavynInterceptor` — **no decorator** (registered as a `useValue` instance; it implements
   `NestInterceptor` structurally).
-- `PentastackExceptionFilter` — only `@Catch()` (a bare catch-all; required so Nest treats it as a
+- `RavynExceptionFilter` — only `@Catch()` (a bare catch-all; required so Nest treats it as a
   filter). No constructor DI.
-- `PentastackModule` — only `@Module({})`.
+- `RavynModule` — only `@Module({})`.
 
 So `experimentalDecorators: true` + the `reflect-metadata` polyfill are needed; `emitDecoratorMetadata`
 at runtime is **not**. This keeps the build and the test runner in agreement.
@@ -242,7 +242,7 @@ own the single instance whose live `sdk` the filter reads (Decision 3).
 
 ### 3. `NestIntegration` owns single interceptor/filter instances; the filter reads the live `sdk`
 
-**The capture-order problem.** `PentastackModule.forRoot(integration)` calls
+**The capture-order problem.** `RavynModule.forRoot(integration)` calls
 `integration.getInterceptor()` / `getExceptionFilter()` at **module-definition time** — which the
 user does **before** `createSdk` calls `integration.setup(sdk)`. A filter built with a snapshot
 `Sdk | undefined` would capture `undefined` and never recover.
@@ -254,18 +254,18 @@ through a getter, so whatever `setup(sdk)` stores is visible by the time a reque
 export class NestIntegration implements Integration {
   readonly name = 'nestjs';
   private sdk: Sdk | undefined;
-  private readonly interceptor: PentastackInterceptor;
-  private readonly exceptionFilter: PentastackExceptionFilter;
+  private readonly interceptor: RavynInterceptor;
+  private readonly exceptionFilter: RavynExceptionFilter;
 
   constructor(private readonly randomness: Randomness) {
-    this.interceptor = new PentastackInterceptor(this.randomness);
-    this.exceptionFilter = new PentastackExceptionFilter(() => this.sdk);
+    this.interceptor = new RavynInterceptor(this.randomness);
+    this.exceptionFilter = new RavynExceptionFilter(() => this.sdk);
   }
 
   setup(sdk: Sdk): void { this.sdk = sdk; }
   teardown(): void { this.sdk = undefined; }
-  getInterceptor(): PentastackInterceptor { return this.interceptor; }
-  getExceptionFilter(): PentastackExceptionFilter { return this.exceptionFilter; }
+  getInterceptor(): RavynInterceptor { return this.interceptor; }
+  getExceptionFilter(): RavynExceptionFilter { return this.exceptionFilter; }
 }
 ```
 
@@ -274,17 +274,17 @@ The filter's ctor takes `private readonly resolveSdk: () => Sdk | undefined` and
 are constructed **once** in the integration ctor (stable, matching the `useValue` registration).
 
 **Deliberate divergence from the issue's literal ctor.** The issue writes
-`PentastackExceptionFilter` with `constructor(private sdk: Sdk | undefined)`. A snapshot is wrong for
+`RavynExceptionFilter` with `constructor(private sdk: Sdk | undefined)`. A snapshot is wrong for
 the reasons above; the filter takes a `() => Sdk | undefined` getter instead. Flagged as a doc-sync
 note, mirroring the reference plan's divergence flags.
 
-### 4. `PentastackExceptionFilter.catch` captures then re-throws (scope-minimal; gap flagged)
+### 4. `RavynExceptionFilter.catch` captures then re-throws (scope-minimal; gap flagged)
 
 **Chosen** (follows the issue text exactly):
 
 ```ts
 @Catch()
-export class PentastackExceptionFilter implements ExceptionFilter {
+export class RavynExceptionFilter implements ExceptionFilter {
   constructor(private readonly resolveSdk: () => Sdk | undefined) {}
 
   catch(exception: unknown, _host: ArgumentsHost): void {
@@ -312,10 +312,10 @@ re-throw as clean delegation.
 
 Each class is substantial and single-responsibility, so each gets its own file:
 
-- `PentastackInterceptor` → `src/integrations/nestjs/pentastack-interceptor.ts`
-- `PentastackExceptionFilter` → `src/integrations/nestjs/pentastack-exception-filter.ts`
+- `RavynInterceptor` → `src/integrations/nestjs/ravyn-interceptor.ts`
+- `RavynExceptionFilter` → `src/integrations/nestjs/ravyn-exception-filter.ts`
 - `NestIntegration` → `src/integrations/nestjs/nest-integration.ts`
-- `PentastackModule` → `src/integrations/nestjs/pentastack.module.ts`
+- `RavynModule` → `src/integrations/nestjs/ravyn.module.ts`
 - subpath barrel → `src/integrations/nestjs/index.ts`
 
 **Rejected — interceptor/filter co-located in `nest-integration.ts`:** the issue allows it, but both
@@ -324,8 +324,8 @@ files keep each self-descriptive.
 
 ### 6. `rxjs` is a value-import runtime dep → optional peerDependency + devDependency
 
-`PentastackInterceptor` imports `Observable` as a **value** (it constructs `new Observable(...)`), so
-`rxjs` is a genuine runtime dependency of the `@pentastack/sdk/nestjs` subpath, not type-only. Add it
+`RavynInterceptor` imports `Observable` as a **value** (it constructs `new Observable(...)`), so
+`rxjs` is a genuine runtime dependency of the `ravyn/nestjs` subpath, not type-only. Add it
 honestly to **both** `peerDependencies` (optional) and `devDependencies`:
 
 ```jsonc
@@ -350,18 +350,18 @@ honestly to **both** `peerDependencies` (optional) and `devDependencies`:
 ```
 
 NestJS pulls `rxjs` and `reflect-metadata` transitively, but declaring them explicitly is the
-optional-peer-dep promise: a host using `@pentastack/sdk/nestjs` already has Nest (hence rxjs +
+optional-peer-dep promise: a host using `ravyn/nestjs` already has Nest (hence rxjs +
 reflect-metadata); a host not using it pulls none of these. `@nestjs/core` is needed for the
 `APP_INTERCEPTOR`/`APP_FILTER` tokens (Decision 7).
 
-### 7. `PentastackModule.forRoot(integration)` returns a `DynamicModule` registering both via `useValue`
+### 7. `RavynModule.forRoot(integration)` returns a `DynamicModule` registering both via `useValue`
 
 ```ts
 @Module({})
-export class PentastackModule {
+export class RavynModule {
   static forRoot(integration: NestIntegration): DynamicModule {
     return {
-      module: PentastackModule,
+      module: RavynModule,
       providers: [
         { provide: APP_INTERCEPTOR, useValue: integration.getInterceptor() },
         { provide: APP_FILTER, useValue: integration.getExceptionFilter() },
@@ -378,7 +378,7 @@ DI-constructs them and the filter keeps its live-sdk getter. The returned object
 
 ## Exact typed interfaces / signatures (final shapes)
 
-### `src/integrations/nestjs/pentastack-interceptor.ts` (NEW)
+### `src/integrations/nestjs/ravyn-interceptor.ts` (NEW)
 
 ```ts
 import { context, trace } from '@opentelemetry/api';
@@ -388,7 +388,7 @@ import { guard } from '../../foundation/guard';
 import { Randomness } from '../../foundation/randomness';
 import { createRequestSpanContext } from '../request-span-context';
 
-export class PentastackInterceptor implements NestInterceptor {
+export class RavynInterceptor implements NestInterceptor {
   constructor(private readonly randomness: Randomness) {}
 
   intercept(_executionContext: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -405,7 +405,7 @@ export class PentastackInterceptor implements NestInterceptor {
 }
 ```
 
-### `src/integrations/nestjs/pentastack-exception-filter.ts` (NEW)
+### `src/integrations/nestjs/ravyn-exception-filter.ts` (NEW)
 
 ```ts
 import { Catch } from '@nestjs/common';
@@ -414,7 +414,7 @@ import { guard } from '../../foundation/guard';
 import { Sdk } from '../../sdk';
 
 @Catch()
-export class PentastackExceptionFilter implements ExceptionFilter {
+export class RavynExceptionFilter implements ExceptionFilter {
   constructor(private readonly resolveSdk: () => Sdk | undefined) {}
 
   catch(exception: unknown, _host: ArgumentsHost): void {
@@ -433,18 +433,18 @@ export class PentastackExceptionFilter implements ExceptionFilter {
 import { Randomness } from '../../foundation/randomness';
 import { Sdk } from '../../sdk';
 import { Integration } from '../integration';
-import { PentastackExceptionFilter } from './pentastack-exception-filter';
-import { PentastackInterceptor } from './pentastack-interceptor';
+import { RavynExceptionFilter } from './ravyn-exception-filter';
+import { RavynInterceptor } from './ravyn-interceptor';
 
 export class NestIntegration implements Integration {
   readonly name = 'nestjs';
   private sdk: Sdk | undefined;
-  private readonly interceptor: PentastackInterceptor;
-  private readonly exceptionFilter: PentastackExceptionFilter;
+  private readonly interceptor: RavynInterceptor;
+  private readonly exceptionFilter: RavynExceptionFilter;
 
   constructor(private readonly randomness: Randomness) {
-    this.interceptor = new PentastackInterceptor(this.randomness);
-    this.exceptionFilter = new PentastackExceptionFilter(() => this.sdk);
+    this.interceptor = new RavynInterceptor(this.randomness);
+    this.exceptionFilter = new RavynExceptionFilter(() => this.sdk);
   }
 
   setup(sdk: Sdk): void {
@@ -455,17 +455,17 @@ export class NestIntegration implements Integration {
     this.sdk = undefined;
   }
 
-  getInterceptor(): PentastackInterceptor {
+  getInterceptor(): RavynInterceptor {
     return this.interceptor;
   }
 
-  getExceptionFilter(): PentastackExceptionFilter {
+  getExceptionFilter(): RavynExceptionFilter {
     return this.exceptionFilter;
   }
 }
 ```
 
-### `src/integrations/nestjs/pentastack.module.ts` (NEW)
+### `src/integrations/nestjs/ravyn.module.ts` (NEW)
 
 ```ts
 import { Module } from '@nestjs/common';
@@ -474,10 +474,10 @@ import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { NestIntegration } from './nest-integration';
 
 @Module({})
-export class PentastackModule {
+export class RavynModule {
   static forRoot(integration: NestIntegration): DynamicModule {
     return {
-      module: PentastackModule,
+      module: RavynModule,
       providers: [
         { provide: APP_INTERCEPTOR, useValue: integration.getInterceptor() },
         { provide: APP_FILTER, useValue: integration.getExceptionFilter() },
@@ -491,7 +491,7 @@ export class PentastackModule {
 
 ```ts
 export { NestIntegration } from './nest-integration';
-export { PentastackModule } from './pentastack.module';
+export { RavynModule } from './ravyn.module';
 ```
 
 ### `tsconfig.json` (MODIFIED — add `experimentalDecorators`)
@@ -559,7 +559,7 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import type { ArgumentsHost, CallHandler, ExecutionContext } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { NestIntegration } from '../../src/integrations/nestjs/nest-integration';
-import { PentastackModule } from '../../src/integrations/nestjs/pentastack.module';
+import { RavynModule } from '../../src/integrations/nestjs/ravyn.module';
 import { ContextAccessor } from '../../src/tracing/context-accessor';
 import { describeIntegrationContract } from './integration-contract.test';
 import { FixedRandomness } from '../support/fixed-randomness';
@@ -611,7 +611,7 @@ loading globally is inert for non-decorator tests.
 
 ---
 
-### Slice 1 — `PentastackInterceptor.intercept` opens an OTel context active at subscribe time
+### Slice 1 — `RavynInterceptor.intercept` opens an OTel context active at subscribe time
 
 **RED.** `tests/integrations/nest-integration.test.ts`:
 
@@ -620,9 +620,9 @@ beforeAll(() => {
   context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
 });
 
-describe('PentastackInterceptor', () => {
+describe('RavynInterceptor', () => {
   it('opens a valid OTel span context active inside the handler observable', () => {
-    const interceptor = new PentastackInterceptor(new FixedRandomness(1));
+    const interceptor = new RavynInterceptor(new FixedRandomness(1));
     let captured: { traceId: string; spanId: string } | undefined;
     const handler: CallHandler = {
       handle: () =>
@@ -641,15 +641,15 @@ describe('PentastackInterceptor', () => {
 > The handler reads the context at **subscribe** time (Decision 1) — the discriminator that fails the
 > `defer` shape and passes the `new Observable` wrap.
 
-Run → fails to compile (`pentastack-interceptor.ts` absent).
+Run → fails to compile (`ravyn-interceptor.ts` absent).
 
-**GREEN.** Create `src/integrations/nestjs/pentastack-interceptor.ts` (final shape). Re-run → passes.
+**GREEN.** Create `src/integrations/nestjs/ravyn-interceptor.ts` (final shape). Re-run → passes.
 
 **REFACTOR.** None.
 
 ---
 
-### Slice 2 — `PentastackInterceptor.intercept` still proceeds when span-context generation faults
+### Slice 2 — `RavynInterceptor.intercept` still proceeds when span-context generation faults
 
 **RED.** Add:
 
@@ -659,7 +659,7 @@ it('still emits the handler value when randomness faults', () => {
   jest.spyOn(throwingRandomness, 'bytes').mockImplementation(() => {
     throw new Error('randomness fault');
   });
-  const interceptor = new PentastackInterceptor(throwingRandomness);
+  const interceptor = new RavynInterceptor(throwingRandomness);
   let emitted: unknown;
   interceptor.intercept({} as ExecutionContext, { handle: () => of('value') }).subscribe((v) => {
     emitted = v;
@@ -675,7 +675,7 @@ missing.
 
 ---
 
-### Slice 3 — `PentastackExceptionFilter.catch` captures via the live sdk and re-throws
+### Slice 3 — `RavynExceptionFilter.catch` captures via the live sdk and re-throws
 
 **RED.** Add (filter built with a getter returning a spied real sdk):
 
@@ -691,11 +691,11 @@ function realSdk(): Sdk {
   });
 }
 
-describe('PentastackExceptionFilter', () => {
+describe('RavynExceptionFilter', () => {
   it('forwards the exception to the live sdk and re-throws it', async () => {
     const sdk = realSdk();
     const spy = jest.spyOn(sdk, 'captureException');
-    const filter = new PentastackExceptionFilter(() => sdk);
+    const filter = new RavynExceptionFilter(() => sdk);
     const err = new Error('boom');
     expect(() => filter.catch(err, {} as ArgumentsHost)).toThrow(err);
     expect(spy).toHaveBeenCalledWith(err);
@@ -707,7 +707,7 @@ describe('PentastackExceptionFilter', () => {
     jest.spyOn(sdk, 'captureException').mockImplementation(() => {
       throw new Error('sdk fault');
     });
-    const filter = new PentastackExceptionFilter(() => sdk);
+    const filter = new RavynExceptionFilter(() => sdk);
     const err = new Error('boom');
     expect(() => filter.catch(err, {} as ArgumentsHost)).toThrow(err);
   });
@@ -718,9 +718,9 @@ describe('PentastackExceptionFilter', () => {
 > `this.resolveSdk()?.captureException`. The second proves the `guard` shields a faulting sdk while
 > the original exception still propagates (Decision 4).
 
-Run → fails to compile (`pentastack-exception-filter.ts` absent).
+Run → fails to compile (`ravyn-exception-filter.ts` absent).
 
-**GREEN.** Create `src/integrations/nestjs/pentastack-exception-filter.ts` (final shape). Re-run → passes.
+**GREEN.** Create `src/integrations/nestjs/ravyn-exception-filter.ts` (final shape). Re-run → passes.
 
 **REFACTOR.** None.
 
@@ -770,16 +770,16 @@ three contract assertions pass (`name === 'nestjs'`; setup-after-teardown; teard
 
 ---
 
-### Slice 5 — `PentastackModule.forRoot` returns a valid `DynamicModule`
+### Slice 5 — `RavynModule.forRoot` returns a valid `DynamicModule`
 
 **RED.** Add:
 
 ```ts
-describe('PentastackModule', () => {
+describe('RavynModule', () => {
   it('forRoot returns a DynamicModule registering APP_INTERCEPTOR and APP_FILTER', () => {
     const integration = new NestIntegration(new FixedRandomness(1));
-    const dynamicModule = PentastackModule.forRoot(integration);
-    expect(dynamicModule.module).toBe(PentastackModule);
+    const dynamicModule = RavynModule.forRoot(integration);
+    expect(dynamicModule.module).toBe(RavynModule);
     const tokens = (dynamicModule.providers ?? []).map((p) => ('provide' in p ? p.provide : undefined));
     expect(tokens).toContain(APP_INTERCEPTOR);
     expect(tokens).toContain(APP_FILTER);
@@ -787,7 +787,7 @@ describe('PentastackModule', () => {
 
   it('wires the integration interceptor and filter instances', () => {
     const integration = new NestIntegration(new FixedRandomness(1));
-    const dynamicModule = PentastackModule.forRoot(integration);
+    const dynamicModule = RavynModule.forRoot(integration);
     const values = (dynamicModule.providers ?? [])
       .filter((p) => 'useValue' in p)
       .map((p) => ('useValue' in p ? p.useValue : undefined));
@@ -797,9 +797,9 @@ describe('PentastackModule', () => {
 });
 ```
 
-Run → fails to compile (`pentastack.module.ts` absent).
+Run → fails to compile (`ravyn.module.ts` absent).
 
-**GREEN.** Create `src/integrations/nestjs/pentastack.module.ts` (final shape). Re-run → passes.
+**GREEN.** Create `src/integrations/nestjs/ravyn.module.ts` (final shape). Re-run → passes.
 
 **REFACTOR.** None.
 
@@ -807,13 +807,13 @@ Run → fails to compile (`pentastack.module.ts` absent).
 
 ### Slice 6 — subpath barrel + build wiring
 
-1. Create `src/integrations/nestjs/index.ts` (re-exports `NestIntegration`, `PentastackModule`).
+1. Create `src/integrations/nestjs/index.ts` (re-exports `NestIntegration`, `RavynModule`).
 2. Edit `tsup.config.ts`: add `'src/integrations/nestjs/index.ts'` to `entry`.
 3. Edit `package.json`: add the `"./nestjs"` `exports` entry.
 
 **Verify:** `npm run typecheck` clean; `npm run build` (tsup) emits
 `dist/integrations/nestjs/index.{js,cjs,d.ts}`. A focused resolution check (optional) imports
-`NestIntegration`/`PentastackModule` from the built subpath in both ESM and CJS form.
+`NestIntegration`/`RavynModule` from the built subpath in both ESM and CJS form.
 
 ---
 
@@ -832,11 +832,11 @@ reused, not modified), `tests/integrations/express-integration.test.ts`, and the
 
 | Path | Contents |
 |---|---|
-| `src/integrations/nestjs/pentastack-interceptor.ts` | `PentastackInterceptor implements NestInterceptor` — guarded `createRequestSpanContext` → `new Observable` wrap subscribing inside `context.with` |
-| `src/integrations/nestjs/pentastack-exception-filter.ts` | `@Catch() PentastackExceptionFilter implements ExceptionFilter` — guarded `resolveSdk()?.captureException` then `throw exception` |
+| `src/integrations/nestjs/ravyn-interceptor.ts` | `RavynInterceptor implements NestInterceptor` — guarded `createRequestSpanContext` → `new Observable` wrap subscribing inside `context.with` |
+| `src/integrations/nestjs/ravyn-exception-filter.ts` | `@Catch() RavynExceptionFilter implements ExceptionFilter` — guarded `resolveSdk()?.captureException` then `throw exception` |
 | `src/integrations/nestjs/nest-integration.ts` | `NestIntegration implements Integration` — ctor `(randomness)`; owns one interceptor + one filter (filter reads live sdk via getter); `setup`/`teardown`/`getInterceptor`/`getExceptionFilter` |
-| `src/integrations/nestjs/pentastack.module.ts` | `@Module({}) PentastackModule` + `static forRoot(integration): DynamicModule` registering `APP_INTERCEPTOR`/`APP_FILTER` via `useValue` |
-| `src/integrations/nestjs/index.ts` | subpath `@pentastack/sdk/nestjs` — re-exports `NestIntegration`, `PentastackModule` |
+| `src/integrations/nestjs/ravyn.module.ts` | `@Module({}) RavynModule` + `static forRoot(integration): DynamicModule` registering `APP_INTERCEPTOR`/`APP_FILTER` via `useValue` |
+| `src/integrations/nestjs/index.ts` | subpath `ravyn/nestjs` — re-exports `NestIntegration`, `RavynModule` |
 | `tests/integrations/nest-integration.test.ts` | Slices 1-5 — interceptor subscribe-time context + fault fallback; filter live-sdk capture + re-throw; integration wiring + `describeIntegrationContract`; module `forRoot` shape |
 
 ### Modified files
@@ -873,10 +873,10 @@ npm run build          # tsup — ESM + CJS + .d.ts for index + express + nestjs
 Targeted runs used while developing:
 
 ```
-npx jest tests/integrations/nest-integration.test.ts -t "PentastackInterceptor"      # Slices 1-2
-npx jest tests/integrations/nest-integration.test.ts -t "PentastackExceptionFilter"  # Slice 3
+npx jest tests/integrations/nest-integration.test.ts -t "RavynInterceptor"      # Slices 1-2
+npx jest tests/integrations/nest-integration.test.ts -t "RavynExceptionFilter"  # Slice 3
 npx jest tests/integrations/nest-integration.test.ts -t "NestIntegration"            # Slice 4 (+ contract)
-npx jest tests/integrations/nest-integration.test.ts -t "PentastackModule"           # Slice 5
+npx jest tests/integrations/nest-integration.test.ts -t "RavynModule"           # Slice 5
 npx jest tests/integrations/integration-contract.test.ts                             # Express leg unchanged
 ```
 
@@ -885,10 +885,10 @@ npx jest tests/integrations/integration-contract.test.ts                        
 | Issue criterion | Covered by |
 |---|---|
 | `NestIntegration` implements `Integration` (`name`, `setup`, `teardown`) and passes `describeIntegrationContract` | Slice 4 (`describeIntegrationContract('NestIntegration', ...)`) + `nest-integration.ts` |
-| `PentastackInterceptor` opens an OTel context so `ContextAccessor.getSpanContext()` is non-null **inside the observable** | Slice 1 (subscribe-time read) + Decision 1 (`new Observable` wrap, not `defer`) |
-| `PentastackExceptionFilter.catch` calls `sdk.captureException(exception)` and does not swallow the exception | Slice 3 (capture + re-throw; faulting-sdk re-throw) + Decision 4 |
-| `PentastackModule.forRoot(integration)` returns a valid `DynamicModule` with `APP_INTERCEPTOR` + `APP_FILTER` providers | Slice 5 (`forRoot` token + `useValue` assertions) + Decision 7 |
-| `@pentastack/sdk/nestjs` subpath resolves and re-exports `NestIntegration` + `PentastackModule` | Slice 6 (`index.ts` barrel + `package.json` `exports` + tsup entry) |
+| `RavynInterceptor` opens an OTel context so `ContextAccessor.getSpanContext()` is non-null **inside the observable** | Slice 1 (subscribe-time read) + Decision 1 (`new Observable` wrap, not `defer`) |
+| `RavynExceptionFilter.catch` calls `sdk.captureException(exception)` and does not swallow the exception | Slice 3 (capture + re-throw; faulting-sdk re-throw) + Decision 4 |
+| `RavynModule.forRoot(integration)` returns a valid `DynamicModule` with `APP_INTERCEPTOR` + `APP_FILTER` providers | Slice 5 (`forRoot` token + `useValue` assertions) + Decision 7 |
+| `ravyn/nestjs` subpath resolves and re-exports `NestIntegration` + `RavynModule` | Slice 6 (`index.ts` barrel + `package.json` `exports` + tsup entry) |
 | NestJS peer deps (`@nestjs/common`, `@nestjs/core`, `reflect-metadata`) in `peerDependencies`; packages in `devDependencies` | Slice 0 + Decision 6 (rxjs added too — value import) |
 | `tsup.config.ts` includes both `express/index.ts` and `nestjs/index.ts` entries | Slice 6 + `tsup.config.ts` edit |
 | `npm run build` + `npm run typecheck` clean (both subpath entries) | Acceptance gate; `experimentalDecorators` Slice 0; `useValue` avoids `emitDecoratorMetadata` reliance |
@@ -896,7 +896,7 @@ npx jest tests/integrations/integration-contract.test.ts                        
 | Strongly typed (no `any`/`as` in `src/`), no comments, one thing per file | All new files reviewed vs CLAUDE.md; `src/` has zero `as`; only test mocks use `as` (tolerated per reference plan); each class in its own file (Decision 5) |
 
 > **Doc-sync notes (flag, do not act here):**
-> 1. The issue's `PentastackExceptionFilter` ctor is `(private sdk: Sdk | undefined)`. A snapshot
+> 1. The issue's `RavynExceptionFilter` ctor is `(private sdk: Sdk | undefined)`. A snapshot
 >    captures `undefined` because the filter is built (in `forRoot`) before `setup(sdk)` runs. The
 >    filter takes `(private readonly resolveSdk: () => Sdk | undefined)` instead — live reference.
 >    Known, intentional divergence.
@@ -910,7 +910,7 @@ npx jest tests/integrations/integration-contract.test.ts                        
 >    (`experimentalDecorators`), `jest.config.cjs` (`setupFiles: ['reflect-metadata']` +
 >    `experimentalDecorators`), and `rxjs` as an optional `peerDependency` (value import, not just
 >    devDep) are added in Slice 0 / Decision 6. Record at doc-sync.
-> 4. Spec §Project Structure shows `pentastack.module.ts` and `nest-integration.ts`; the interceptor
+> 4. Spec §Project Structure shows `ravyn.module.ts` and `nest-integration.ts`; the interceptor
 >    and filter get their own files per CLAUDE.md "one thing per file" (Decision 5). Known divergence.
 
 ## Review Order
@@ -920,10 +920,10 @@ Read the change top-to-bottom (toolchain → leaf classes → integration → mo
 1. `package.json` — @nestjs/common, @nestjs/core, reflect-metadata, rxjs as optional peer + dev deps; `"./nestjs"` export
 2. `tsconfig.json` — `experimentalDecorators` for legacy Nest decorators
 3. `jest.config.cjs` — `setupFiles: ['reflect-metadata']` + inline `experimentalDecorators`
-4. `src/integrations/nestjs/pentastack-interceptor.ts` — guarded span-context open → `new Observable` wrap subscribing inside `context.with`
-5. `src/integrations/nestjs/pentastack-exception-filter.ts` — `@Catch()` filter: guarded live-sdk capture, then `throw exception`
+4. `src/integrations/nestjs/ravyn-interceptor.ts` — guarded span-context open → `new Observable` wrap subscribing inside `context.with`
+5. `src/integrations/nestjs/ravyn-exception-filter.ts` — `@Catch()` filter: guarded live-sdk capture, then `throw exception`
 6. `src/integrations/nestjs/nest-integration.ts` — owns one interceptor + one filter (filter reads live sdk); `setup`/`teardown`/getters
-7. `src/integrations/nestjs/pentastack.module.ts` — `forRoot` → `DynamicModule` registering `APP_INTERCEPTOR`/`APP_FILTER` via `useValue`
-8. `src/integrations/nestjs/index.ts` — `@pentastack/sdk/nestjs` barrel
+7. `src/integrations/nestjs/ravyn.module.ts` — `forRoot` → `DynamicModule` registering `APP_INTERCEPTOR`/`APP_FILTER` via `useValue`
+8. `src/integrations/nestjs/index.ts` — `ravyn/nestjs` barrel
 9. `tsup.config.ts` — nestjs entry point added
 10. `tests/integrations/nest-integration.test.ts` — interceptor subscribe-time context + fault fallback; filter live-sdk capture + re-throw; integration wiring + contract suite; module `forRoot` shape
