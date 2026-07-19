@@ -9,7 +9,6 @@ export interface SpanStatus {
 export interface SpanRecord extends TelemetryEvent {
   kind: 'span';
   name: string;
-  parentSpanId?: string;
   startTime: number;
   endTime: number;
   duration: number;

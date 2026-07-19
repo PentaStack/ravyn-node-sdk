@@ -4,4 +4,5 @@ export interface EventContext {
   release?: string;
   traceId?: string;
   spanId?: string;
+  parentSpanId?: string;
 }
