@@ -12,7 +12,7 @@ export class Dsn {
     if (url.username === '') {
       throw new ConfigError('DSN must include a public key');
     }
-    this.endpoint = url.origin;
+    this.endpoint = url.origin + url.pathname;
     this.publicKey = url.username;
     Object.freeze(this);
   }

@@ -32,6 +32,7 @@ export class OtelSpanExporter implements SpanExporter {
 
   private toSpanRecord(span: ReadableSpan): SpanRecord {
     const { traceId, spanId } = span.spanContext();
+    const parentSpanId = span.parentSpanContext?.spanId;
     const startTime = hrTimeToMs(span.startTime);
     const endTime = hrTimeToMs(span.endTime);
     const context: EventContext = Object.freeze({
@@ -39,6 +40,7 @@ export class OtelSpanExporter implements SpanExporter {
       environment: this.config.environment,
       traceId,
       spanId,
+      ...(parentSpanId !== undefined && { parentSpanId }),
       ...(this.config.release !== undefined && {
         release: this.config.release,
       }),
@@ -49,13 +51,11 @@ export class OtelSpanExporter implements SpanExporter {
         message: span.status.message,
       }),
     });
-    const parentSpanId = span.parentSpanContext?.spanId;
     return Object.freeze({
       kind: 'span',
       timestamp: startTime,
       context,
       name: span.name,
-      ...(parentSpanId !== undefined && { parentSpanId }),
       startTime,
       endTime,
       duration: endTime - startTime,
