@@ -1,5 +1,6 @@
-import type { ArgumentsHost, ContextType } from '@nestjs/common';
-import { APP_FILTER } from '@nestjs/core';
+import type { ArgumentsHost, ContextType, HttpServer } from '@nestjs/common';
+import { HttpException, NotFoundException } from '@nestjs/common';
+import { APP_FILTER, HttpAdapterHost } from '@nestjs/core';
 import { NestIntegration } from '../../src/integrations/nestjs/nest-integration';
 import { RavynExceptionFilter } from '../../src/integrations/nestjs/ravyn-exception-filter';
 import { RavynModule } from '../../src/integrations/nestjs/ravyn.module';
@@ -13,17 +14,33 @@ import { FakeProcessSignals } from '../support/fake-process-signals';
 import { FakeProcessErrors } from '../support/fake-process-errors';
 import { FakeProcessExit } from '../support/fake-process-exit';
 
-function noop(): never {
-  throw new Error('stub not implemented');
+interface RecordedReply {
+  body: unknown;
+  status: number;
+}
+
+function fakeAdapter(recorded: RecordedReply[]): HttpServer {
+  const adapter = {
+    isHeadersSent: (): boolean => false,
+    reply: (_response: unknown, body: unknown, status: number): void => {
+      recorded.push({ body, status });
+    },
+    end: (): void => {},
+  };
+  return adapter as unknown as HttpServer;
+}
+
+function unusedHostMethod(): never {
+  throw new Error('host method not exercised in these tests');
 }
 
 const stubHost: ArgumentsHost = {
-  getArgs: noop,
-  getArgByIndex: noop,
-  switchToRpc: noop,
-  switchToHttp: noop,
-  switchToWs: noop,
-  getType<TContext extends string = ContextType>(): TContext { return noop(); },
+  getArgs: <T extends unknown[] = unknown[]>(): T => [] as unknown as T,
+  getArgByIndex: <T = unknown>(): T => ({}) as T,
+  switchToRpc: unusedHostMethod,
+  switchToHttp: unusedHostMethod,
+  switchToWs: unusedHostMethod,
+  getType: <TContext extends string = ContextType>(): TContext => 'http' as TContext,
 };
 
 function realSdk(): Sdk {
@@ -38,46 +55,59 @@ function realSdk(): Sdk {
 }
 
 describe('RavynExceptionFilter', () => {
-  it('forwards the exception to the live sdk and re-throws it', async () => {
+  it('captures the exception and delegates the response to Nest instead of re-throwing', async () => {
     const sdk = realSdk();
     const spy = jest.spyOn(sdk, 'captureException');
-    const filter = new RavynExceptionFilter(() => sdk);
-    const err = new Error('boom');
-    expect(() => filter.catch(err, stubHost)).toThrow(err);
-    expect(spy).toHaveBeenCalledWith(err);
+    const recorded: RecordedReply[] = [];
+    const filter = new RavynExceptionFilter(() => sdk, fakeAdapter(recorded));
+    const error = new NotFoundException('missing');
+
+    expect(() => filter.catch(error, stubHost)).not.toThrow();
+    expect(spy).toHaveBeenCalledWith(error);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]?.status).toBe(404);
     await sdk.shutdown();
   });
 
-  it('re-throws even when captureException throws', async () => {
+  it('answers with a 500 response for a non-http exception', async () => {
+    const sdk = realSdk();
+    const recorded: RecordedReply[] = [];
+    const filter = new RavynExceptionFilter(() => sdk, fakeAdapter(recorded));
+
+    filter.catch(new Error('boom'), stubHost);
+    expect(recorded[0]?.status).toBe(500);
+    await sdk.shutdown();
+  });
+
+  it('still responds when captureException throws', async () => {
     const sdk = realSdk();
     jest.spyOn(sdk, 'captureException').mockImplementation(() => {
       throw new Error('sdk fault');
     });
-    const filter = new RavynExceptionFilter(() => sdk);
-    const err = new Error('boom');
-    expect(() => filter.catch(err, stubHost)).toThrow(err);
+    const recorded: RecordedReply[] = [];
+    const filter = new RavynExceptionFilter(() => sdk, fakeAdapter(recorded));
+
+    expect(() => filter.catch(new HttpException('nope', 418), stubHost)).not.toThrow();
+    expect(recorded[0]?.status).toBe(418);
     await sdk.shutdown();
   });
 });
 
 describe('NestIntegration — wiring', () => {
-  it('exception filter no-ops before setup and captures via the live sdk after setup', async () => {
+  it('builds a filter that no-ops capture before setup and captures via the live sdk after setup', async () => {
     const integration = new NestIntegration();
-    const filter = integration.getExceptionFilter();
-    const err = new Error('boom');
-    expect(() => filter.catch(err, stubHost)).toThrow(err);
+    const recorded: RecordedReply[] = [];
+    const filter = integration.createExceptionFilter(fakeAdapter(recorded));
+    const error = new Error('boom');
+
+    expect(() => filter.catch(error, stubHost)).not.toThrow();
 
     const sdk = realSdk();
     const spy = jest.spyOn(sdk, 'captureException');
     integration.setup(sdk);
-    expect(() => filter.catch(err, stubHost)).toThrow(err);
-    expect(spy).toHaveBeenCalledWith(err);
+    filter.catch(error, stubHost);
+    expect(spy).toHaveBeenCalledWith(error);
     await sdk.shutdown();
-  });
-
-  it('returns the same exception filter instance across calls', () => {
-    const integration = new NestIntegration();
-    expect(integration.getExceptionFilter()).toBe(integration.getExceptionFilter());
   });
 });
 
@@ -94,12 +124,20 @@ describe('RavynModule', () => {
     expect(tokens).toContain(APP_FILTER);
   });
 
-  it('wires the integration exception filter instance', () => {
+  it('builds the exception filter from the injected http adapter', () => {
     const integration = new NestIntegration();
     const dynamicModule = RavynModule.forRoot(integration);
-    const values = (dynamicModule.providers ?? [])
-      .filter((p) => 'useValue' in p)
-      .map((p) => ('useValue' in p ? p.useValue : undefined));
-    expect(values).toContain(integration.getExceptionFilter());
+    const provider = (dynamicModule.providers ?? []).find(
+      (p) => 'provide' in p && p.provide === APP_FILTER
+    );
+    if (!provider || !('useFactory' in provider)) {
+      throw new Error('APP_FILTER factory provider missing');
+    }
+    expect(provider.inject).toContain(HttpAdapterHost);
+
+    const recorded: RecordedReply[] = [];
+    const adapterHost = { httpAdapter: fakeAdapter(recorded) } as unknown as HttpAdapterHost;
+    const filter: unknown = provider.useFactory(adapterHost);
+    expect(filter).toBeInstanceOf(RavynExceptionFilter);
   });
 });
