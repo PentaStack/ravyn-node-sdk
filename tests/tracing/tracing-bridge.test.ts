@@ -1,4 +1,8 @@
 import { trace, ProxyTracerProvider } from '@opentelemetry/api';
+import * as otelInstrumentation from '@opentelemetry/instrumentation';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
+import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 import { TracingBridge } from '../../src/tracing/tracing-bridge';
 import { resolveConfig } from '../../src/config/resolve-config';
@@ -35,6 +39,21 @@ describe('TracingBridge', () => {
     bridge.setup();
     await expect(bridge.teardown()).resolves.toBeUndefined();
     await expect(bridge.teardown()).resolves.toBeUndefined();
+  });
+
+  it('registers Http, Express, and Pg instrumentations', () => {
+    const spy = jest.spyOn(otelInstrumentation, 'registerInstrumentations');
+    const { dispatcher } = recordingDispatcher();
+    const bridge = new TracingBridge(dispatcher, config);
+    bridge.setup();
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    const { instrumentations } = spy.mock.calls[0][0];
+    expect(instrumentations.some((i) => i instanceof HttpInstrumentation)).toBe(true);
+    expect(instrumentations.some((i) => i instanceof ExpressInstrumentation)).toBe(true);
+    expect(instrumentations.some((i) => i instanceof PgInstrumentation)).toBe(true);
+
+    spy.mockRestore();
   });
 });
 

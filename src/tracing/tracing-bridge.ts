@@ -12,6 +12,7 @@ import { ATTR_DEPLOYMENT_ENVIRONMENT_NAME } from '@opentelemetry/semantic-conven
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
 import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
+import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { SdkConfig } from '../config/config';
 import { Dispatcher } from '../delivery/dispatcher';
 import { OtelSpanExporter } from './otel-span-exporter';
@@ -43,7 +44,11 @@ export class TracingBridge {
     });
     this.provider.register();
     this.unregister = registerInstrumentations({
-      instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation()],
+      instrumentations: [
+        new HttpInstrumentation(),
+        new ExpressInstrumentation(),
+        new PgInstrumentation(),
+      ],
       tracerProvider: this.provider,
     });
   }
