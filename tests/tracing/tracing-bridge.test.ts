@@ -1,4 +1,5 @@
 import { trace, ProxyTracerProvider } from '@opentelemetry/api';
+import * as otelInstrumentation from '@opentelemetry/instrumentation';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 import { TracingBridge } from '../../src/tracing/tracing-bridge';
 import { resolveConfig } from '../../src/config/resolve-config';
@@ -35,6 +36,48 @@ describe('TracingBridge', () => {
     bridge.setup();
     await expect(bridge.teardown()).resolves.toBeUndefined();
     await expect(bridge.teardown()).resolves.toBeUndefined();
+  });
+
+  it('registers auto-instrumentations covering http, express, and multiple DB drivers', () => {
+    const spy = jest.spyOn(otelInstrumentation, 'registerInstrumentations');
+    const { dispatcher } = recordingDispatcher();
+    const bridge = new TracingBridge(dispatcher, config);
+    bridge.setup();
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    const { instrumentations } = spy.mock.calls[0][0];
+    const names = instrumentations.map((i) => i.instrumentationName);
+
+    expect(names).toEqual(
+      expect.arrayContaining([
+        '@opentelemetry/instrumentation-http',
+        '@opentelemetry/instrumentation-express',
+        '@opentelemetry/instrumentation-pg',
+        '@opentelemetry/instrumentation-mysql2',
+        '@opentelemetry/instrumentation-mongodb',
+        '@opentelemetry/instrumentation-redis',
+        '@opentelemetry/instrumentation-ioredis',
+        '@opentelemetry/instrumentation-tedious',
+      ])
+    );
+
+    spy.mockRestore();
+  });
+
+  it('disables fs, runtime-node, and host-metrics (noisy or duplicate with RuntimeMetrics)', () => {
+    const spy = jest.spyOn(otelInstrumentation, 'registerInstrumentations');
+    const { dispatcher } = recordingDispatcher();
+    const bridge = new TracingBridge(dispatcher, config);
+    bridge.setup();
+
+    const { instrumentations } = spy.mock.calls[0][0];
+    const names = instrumentations.map((i) => i.instrumentationName);
+
+    expect(names).not.toContain('@opentelemetry/instrumentation-fs');
+    expect(names).not.toContain('@opentelemetry/instrumentation-runtime-node');
+    expect(names).not.toContain('@opentelemetry/instrumentation-host-metrics');
+
+    spy.mockRestore();
   });
 });
 

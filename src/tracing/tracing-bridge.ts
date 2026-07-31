@@ -10,8 +10,7 @@ import {
 } from '@opentelemetry/semantic-conventions';
 import { ATTR_DEPLOYMENT_ENVIRONMENT_NAME } from '@opentelemetry/semantic-conventions/incubating';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
-import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
-import { ExpressInstrumentation } from '@opentelemetry/instrumentation-express';
+import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { SdkConfig } from '../config/config';
 import { Dispatcher } from '../delivery/dispatcher';
 import { OtelSpanExporter } from './otel-span-exporter';
@@ -38,12 +37,18 @@ export class TracingBridge {
       resource,
       sampler: new TraceIdRatioBasedSampler(ratio),
       spanProcessors: [
-        new BatchSpanProcessor(new OtelSpanExporter(this.dispatcher, this.config)),
+        new BatchSpanProcessor(
+          new OtelSpanExporter(this.dispatcher, this.config)
+        ),
       ],
     });
     this.provider.register();
     this.unregister = registerInstrumentations({
-      instrumentations: [new HttpInstrumentation(), new ExpressInstrumentation()],
+      instrumentations: getNodeAutoInstrumentations({
+        '@opentelemetry/instrumentation-fs': { enabled: false },
+        '@opentelemetry/instrumentation-runtime-node': { enabled: false },
+        '@opentelemetry/instrumentation-host-metrics': { enabled: false },
+      }),
       tracerProvider: this.provider,
     });
   }
