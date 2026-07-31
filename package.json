@@ -9,19 +9,34 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./express": {
-      "types": "./dist/integrations/express/index.d.ts",
-      "import": "./dist/integrations/express/index.js",
-      "require": "./dist/integrations/express/index.cjs"
+      "import": {
+        "types": "./dist/integrations/express/index.d.ts",
+        "default": "./dist/integrations/express/index.js"
+      },
+      "require": {
+        "types": "./dist/integrations/express/index.d.cts",
+        "default": "./dist/integrations/express/index.cjs"
+      }
     },
     "./nestjs": {
-      "types": "./dist/integrations/nestjs/index.d.ts",
-      "import": "./dist/integrations/nestjs/index.js",
-      "require": "./dist/integrations/nestjs/index.cjs"
+      "import": {
+        "types": "./dist/integrations/nestjs/index.d.ts",
+        "default": "./dist/integrations/nestjs/index.js"
+      },
+      "require": {
+        "types": "./dist/integrations/nestjs/index.d.cts",
+        "default": "./dist/integrations/nestjs/index.cjs"
+      }
     }
   },
   "files": [

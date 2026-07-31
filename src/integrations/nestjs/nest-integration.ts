@@ -1,3 +1,4 @@
+import type { HttpServer } from '@nestjs/common';
 import { Sdk } from '../../sdk';
 import { Integration } from '../integration';
 import { RavynExceptionFilter } from './ravyn-exception-filter';
@@ -5,11 +6,6 @@ import { RavynExceptionFilter } from './ravyn-exception-filter';
 export class NestIntegration implements Integration {
   readonly name = 'nestjs';
   private sdk: Sdk | undefined;
-  private readonly exceptionFilter: RavynExceptionFilter;
-
-  constructor() {
-    this.exceptionFilter = new RavynExceptionFilter(() => this.sdk);
-  }
 
   setup(sdk: Sdk): void {
     this.sdk = sdk;
@@ -19,7 +15,7 @@ export class NestIntegration implements Integration {
     this.sdk = undefined;
   }
 
-  getExceptionFilter(): RavynExceptionFilter {
-    return this.exceptionFilter;
+  createExceptionFilter(applicationRef: HttpServer): RavynExceptionFilter {
+    return new RavynExceptionFilter(() => this.sdk, applicationRef);
   }
 }
