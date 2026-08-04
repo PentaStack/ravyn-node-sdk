@@ -45,7 +45,9 @@ describe('TracingBridge', () => {
     bridge.setup();
 
     expect(spy).toHaveBeenCalledTimes(1);
-    const { instrumentations } = spy.mock.calls[0][0];
+    const instrumentations = (spy.mock.calls[0]?.[0]?.instrumentations ?? []) as Array<{
+      instrumentationName: string;
+    }>;
     const names = instrumentations.map((i) => i.instrumentationName);
 
     expect(names).toEqual(
@@ -70,7 +72,9 @@ describe('TracingBridge', () => {
     const bridge = new TracingBridge(dispatcher, config);
     bridge.setup();
 
-    const { instrumentations } = spy.mock.calls[0][0];
+    const instrumentations = (spy.mock.calls[0]?.[0]?.instrumentations ?? []) as Array<{
+      instrumentationName: string;
+    }>;
     const names = instrumentations.map((i) => i.instrumentationName);
 
     expect(names).not.toContain('@opentelemetry/instrumentation-fs');
