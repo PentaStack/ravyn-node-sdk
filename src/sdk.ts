@@ -3,7 +3,7 @@ import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-ho
 import { ConsoleSource } from './capture/sources/console-source';
 import { PinoSource } from './capture/sources/pino-source';
 import { StdoutSource } from './capture/sources/stdout-source';
-import { WinstonSource } from './capture/sources/winston-source';
+import { createWinstonSource, type WinstonSource } from './capture/sources/winston-source';
 import { WriteGuard } from './capture/write-guard';
 import { LogSource } from './capture/log-source';
 import { GlobalErrorHooks } from './capture/errors/global-error-hooks';
@@ -229,7 +229,7 @@ export function createSdk(
     ? new PinoSource(sdk, clock, config.service, config.environment, diagnostics)
     : undefined;
   const winstonSource = hasModule(requireCache, /[/\\]winston[/\\]/)
-    ? new WinstonSource(sdk, clock, config.service, config.environment, diagnostics)
+    ? createWinstonSource(sdk, clock, config.service, config.environment, diagnostics)
     : undefined;
   pinoSource?.install();
   winstonSource?.install();

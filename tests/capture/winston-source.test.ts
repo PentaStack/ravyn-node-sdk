@@ -1,13 +1,26 @@
 import { Sink } from '../../src/capture/sink';
-import { WinstonSource } from '../../src/capture/sources/winston-source';
+import {
+  createWinstonSource,
+  WinstonSource,
+} from '../../src/capture/sources/winston-source';
 import { LogRecord } from '../../src/model/log-record';
 import { FakeClock } from '../support/fake-clock';
 import { FakeSink } from '../support/fake-sink';
 import { TestDiagnostics } from '../support/test-diagnostics';
 
+function createWinstonSourceOrThrow(
+  ...args: Parameters<typeof createWinstonSource>
+): WinstonSource {
+  const source = createWinstonSource(...args);
+  if (source === undefined) {
+    throw new Error('winston-transport unavailable in the test environment');
+  }
+  return source;
+}
+
 it('maps message and strips level/splat/symbols, always calling callback', () => {
   const sink = new FakeSink();
-  const source = new WinstonSource(sink, new FakeClock(555), 'checkout', 'prod', new TestDiagnostics());
+  const source = createWinstonSourceOrThrow(sink, new FakeClock(555), 'checkout', 'prod', new TestDiagnostics());
   source.install();
   let called = false;
   source.log(
@@ -27,7 +40,7 @@ it('maps message and strips level/splat/symbols, always calling callback', () =>
 it('calls the callback even when the sink throws', () => {
   const diagnostics = new TestDiagnostics();
   const throwingSink: Sink = { emit: () => { throw new Error('boom'); } };
-  const source = new WinstonSource(throwingSink, new FakeClock(0), 'c', 't', diagnostics);
+  const source = createWinstonSourceOrThrow(throwingSink, new FakeClock(0), 'c', 't', diagnostics);
   source.install();
   let called = false;
   source.log({ message: 'x', level: 'info' }, () => { called = true; });
@@ -37,7 +50,7 @@ it('calls the callback even when the sink throws', () => {
 
 it('maps winston level names to severity', () => {
   const sink = new FakeSink();
-  const source = new WinstonSource(sink, new FakeClock(0), 'c', 't', new TestDiagnostics());
+  const source = createWinstonSourceOrThrow(sink, new FakeClock(0), 'c', 't', new TestDiagnostics());
   source.install();
   source.log({ message: 'a', level: 'warn' }, () => undefined);
   source.log({ message: 'b', level: 'silly' }, () => undefined);

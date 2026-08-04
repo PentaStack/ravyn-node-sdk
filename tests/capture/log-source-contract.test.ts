@@ -2,7 +2,7 @@ import { LogSource } from '../../src/capture/log-source';
 import { ConsoleSource } from '../../src/capture/sources/console-source';
 import { PinoSource } from '../../src/capture/sources/pino-source';
 import { StdoutSource } from '../../src/capture/sources/stdout-source';
-import { WinstonSource } from '../../src/capture/sources/winston-source';
+import { createWinstonSource } from '../../src/capture/sources/winston-source';
 import { LogRecord } from '../../src/model/log-record';
 import { FakeClock } from '../support/fake-clock';
 import { FakeSink } from '../support/fake-sink';
@@ -82,7 +82,10 @@ function makePinoSourceUnderTest(): LogSourceUnderTest {
 function makeWinstonSourceUnderTest(): LogSourceUnderTest {
   const sink = new FakeSink();
   const diagnostics = new TestDiagnostics();
-  const source = new WinstonSource(sink, new FakeClock(1000), 'checkout', 'test', diagnostics);
+  const source = createWinstonSource(sink, new FakeClock(1000), 'checkout', 'test', diagnostics);
+  if (source === undefined) {
+    throw new Error('winston-transport unavailable in the test environment');
+  }
   return {
     source,
     sink,
