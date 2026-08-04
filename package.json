@@ -1,7 +1,29 @@
 {
-  "name": "ravyn",
-  "version": "0.0.0",
-  "description": "Ravyn Node.js telemetry SDK",
+  "name": "@ravyn/node",
+  "version": "0.1.0",
+  "description": "Ravyn Node.js SDK — ships logs, errors, traces & metrics to Ravyn without ever crashing your app.",
+  "license": "MIT",
+  "keywords": [
+    "observability",
+    "telemetry",
+    "opentelemetry",
+    "tracing",
+    "logging",
+    "metrics",
+    "error-tracking",
+    "ravyn"
+  ],
+  "homepage": "https://github.com/PentaStack/ravyn-node#readme",
+  "bugs": {
+    "url": "https://github.com/PentaStack/ravyn-node/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PentaStack/ravyn-node.git"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",
@@ -44,6 +66,7 @@
   ],
   "scripts": {
     "build": "tsup",
+    "prepublishOnly": "npm run build",
     "dev": "npm run build && node sample-app/index.cjs",
     "collector": "npx tsx sample-app/collector.ts",
     "trace-demo": "npm run build && node scripts/trace-demo.cjs",

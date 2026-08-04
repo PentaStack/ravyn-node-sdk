@@ -15,7 +15,7 @@ the host app.
 ## Install
 
 ```sh
-npm install ravyn
+npm install @ravyn/node
 ```
 
 Framework integrations rely on **peer dependencies** you already have (`express`, `pino`,
@@ -27,7 +27,7 @@ Call `init()` **once, before anything else** — see [Load order](#load-order). 
 required option.
 
 ```js
-import { init } from 'ravyn';
+import { init } from '@ravyn/node';
 
 const sdk = init({
   dsn: 'https://<publicKey>@ingest.ravyn.io/<projectId>',
@@ -42,7 +42,7 @@ await sdk.deliver();            // flush now (optional — auto-flushes on a tim
 ```
 
 That's the whole integration: no transports to register, no logger to wrap. CJS is identical with
-`const { init } = require('ravyn')`.
+`const { init } = require('@ravyn/node')`.
 
 ### API
 
@@ -64,7 +64,7 @@ work**:
 
 ```js
 import express from 'express';        // ← loaded first, never instrumented
-import { init } from 'ravyn';
+import { init } from '@ravyn/node';
 init({ dsn: '...' });                  // ← too late; no spans
 ```
 
@@ -76,7 +76,7 @@ node --import ./instrument.mjs ./dist/index.js
 
 ```js
 // instrument.mjs
-import { init } from 'ravyn';
+import { init } from '@ravyn/node';
 init({ dsn: '...' });
 ```
 
@@ -84,7 +84,7 @@ In **CommonJS** this is simpler — just `require` and `init()` before requiring
 libraries:
 
 ```js
-const { init } = require('ravyn');
+const { init } = require('@ravyn/node');
 init({ dsn: '...' });
 const express = require('express');    // ← now instrumented
 ```
@@ -94,7 +94,7 @@ Logs, errors, and metrics do **not** need this; only distributed tracing depends
 ## Express
 
 ```js
-import { ExpressIntegration } from 'ravyn/express';
+import { ExpressIntegration } from '@ravyn/node/express';
 
 const ravyn = new ExpressIntegration();
 ravyn.setup(sdk);
@@ -106,7 +106,7 @@ app.use(ravyn.errorHandler()); // last middleware: reports thrown errors, then r
 ## NestJS
 
 ```ts
-import { NestIntegration, RavynModule } from 'ravyn/nestjs';
+import { NestIntegration, RavynModule } from '@ravyn/node/nestjs';
 
 const ravyn = new NestIntegration();
 ravyn.setup(sdk);
