@@ -12,7 +12,9 @@ export class Dsn {
     if (url.username === '') {
       throw new ConfigError('DSN must include a public key');
     }
-    this.endpoint = url.origin;
+    // The DSN path is the ingest route (e.g. /ingest/telemetry) — keep it; the SDK
+    // POSTs directly to `endpoint`. Dropping it would send telemetry to the host root.
+    this.endpoint = url.origin + url.pathname;
     this.publicKey = url.username;
     Object.freeze(this);
   }

@@ -59,7 +59,7 @@ describe('walking skeleton', () => {
   it('POSTs the canonical envelope via the default HttpExporter', async () => {
     const clock = new FakeClock(1000);
     const config = resolveConfig({
-      dsn: 'http://key@localhost:9000/1',
+      dsn: 'http://key@localhost:9000/ingest/telemetry',
       service: 'checkout',
       environment: 'test',
     });
@@ -73,7 +73,7 @@ describe('walking skeleton', () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(url).toBe('http://localhost:9000');
+    expect(url).toBe('http://localhost:9000/ingest/telemetry');
     expect(init.headers).toMatchObject({
       'Content-Type': 'application/json',
       'Content-Encoding': 'gzip',

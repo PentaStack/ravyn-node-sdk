@@ -12,7 +12,7 @@ async function makePayload(data: unknown): Promise<ExportPayload> {
 }
 
 describe('HttpExporter', () => {
-  const dsn = new Dsn('http://key@localhost:9000/1');
+  const dsn = new Dsn('http://key@localhost:9000/ingest/telemetry');
   let fetchSpy: jest.SpyInstance;
 
   afterEach(() => {
@@ -30,7 +30,7 @@ describe('HttpExporter', () => {
     expect(result).toEqual({ ok: true });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(url).toBe('http://localhost:9000');
+    expect(url).toBe('http://localhost:9000/ingest/telemetry');
     expect(init.method).toBe('POST');
     expect(init.headers).toMatchObject({
       'Content-Type': 'application/json',
