@@ -18,7 +18,8 @@ jobs:
           node-version: 20
           registry-url: https://registry.npmjs.org
 
-      - run: npm ci
+      # package-lock.json is gitignored, so use npm install.
+      - run: npm install --no-audit --no-fund
 
       - run: npm run build
 
