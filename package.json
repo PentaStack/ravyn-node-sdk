@@ -1,5 +1,5 @@
 {
-  "name": "@ravyn/node",
+  "name": "@ravyn-team/node",
   "version": "0.1.0",
   "description": "Ravyn Node.js SDK — ships logs, errors, traces & metrics to Ravyn without ever crashing your app.",
   "license": "MIT",
