@@ -6,9 +6,14 @@ describe('SpanRecord', () => {
     const record: SpanRecord = {
       kind: 'span',
       timestamp: 1000,
-      context: { service: 'checkout', environment: 'test', traceId: 'a'.repeat(32), spanId: 'b'.repeat(16) },
+      context: {
+        service: 'checkout',
+        environment: 'test',
+        traceId: 'a'.repeat(32),
+        spanId: 'b'.repeat(16),
+        parentSpanId: 'c'.repeat(16),
+      },
       name: 'GET /',
-      parentSpanId: 'c'.repeat(16),
       startTime: 1000,
       endTime: 1005,
       duration: 5,
@@ -34,7 +39,7 @@ describe('SpanRecord', () => {
       attributes: {},
     };
 
-    expect(record.parentSpanId).toBeUndefined();
+    expect(record.context.parentSpanId).toBeUndefined();
     expect(record.status.message).toBeUndefined();
   });
 });

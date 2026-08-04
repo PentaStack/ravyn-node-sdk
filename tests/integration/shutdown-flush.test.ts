@@ -42,29 +42,32 @@ describe('graceful shutdown on signal', () => {
     if (payload === undefined) {
       throw new Error('expected a stored payload');
     }
-    const decoded = await decodePayload(payload);
-    expect(decoded).toEqual({
-      sentAt: 1000,
-      sdk: { name: expect.any(String), version: expect.any(String) },
-      events: [
-        {
-          kind: 'log',
-          source: 'console',
-          level: 'info',
-          timestamp: 1000,
-          message: 'one',
-          context: { service: 'checkout', environment: 'test' },
-        },
-        {
-          kind: 'log',
-          source: 'console',
-          level: 'info',
-          timestamp: 1000,
-          message: 'two',
-          context: { service: 'checkout', environment: 'test' },
-        },
-      ],
-    });
+    const decoded = (await decodePayload(payload)) as {
+      sentAt: number;
+      sdk: { name: string; version: string };
+      events: Array<{ kind: string }>;
+    };
+    expect(decoded.sentAt).toBe(1000);
+    expect(decoded.sdk).toEqual({ name: expect.any(String), version: expect.any(String) });
+    // Runtime metrics may also drain here; assert the two captured log lines specifically.
+    expect(decoded.events.filter((event: { kind: string }) => event.kind === 'log')).toEqual([
+      {
+        kind: 'log',
+        source: 'console',
+        level: 'info',
+        timestamp: 1000,
+        message: 'one',
+        context: { service: 'checkout', environment: 'test' },
+      },
+      {
+        kind: 'log',
+        source: 'console',
+        level: 'info',
+        timestamp: 1000,
+        message: 'two',
+        context: { service: 'checkout', environment: 'test' },
+      },
+    ]);
 
     expect(console.log).not.toBe(patchedConsoleLog);
     expect(signals.listenerCount('SIGTERM')).toBe(0);
