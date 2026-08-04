@@ -14,9 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
-      - run: npm ci
+      # No committed lockfile (package-lock.json is gitignored), so use npm install.
+      - run: npm install --no-audit --no-fund
 
       - name: Typecheck
         run: npm run typecheck
