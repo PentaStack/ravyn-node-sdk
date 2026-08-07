@@ -13,12 +13,14 @@ import { Diagnostics } from '../foundation/diagnostics';
 import { hrTimeToMs } from '../foundation/hr-time-to-ms';
 import { EventContext } from '../model/event-context';
 import { MetricRecord } from '../model/metric-record';
+import { AttributeRedactor } from '../processing/attribute-redactor';
 
 export class OtelMetricExporter implements PushMetricExporter {
   constructor(
     private readonly dispatcher: Dispatcher,
     private readonly config: SdkConfig,
-    private readonly diagnostics: Diagnostics
+    private readonly diagnostics: Diagnostics,
+    private readonly redactor: AttributeRedactor
   ) {}
 
   export(
@@ -74,7 +76,7 @@ export class OtelMetricExporter implements PushMetricExporter {
       name: metric.descriptor.name,
       ...(metric.descriptor.unit !== '' && { unit: metric.descriptor.unit }),
       value: point.value,
-      attributes: point.attributes,
+      attributes: this.redactor.redact(point.attributes),
     });
   }
 }

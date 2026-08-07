@@ -14,6 +14,7 @@ import { defaults } from '../constants/defaults';
 import { sdkMeta } from '../constants/sdk-meta';
 import { Dispatcher } from '../delivery/dispatcher';
 import { Diagnostics } from '../foundation/diagnostics';
+import { AttributeRedactor } from '../processing/attribute-redactor';
 import { OtelMetricExporter } from './otel-metric-exporter';
 
 export class MetricsBridge {
@@ -22,7 +23,8 @@ export class MetricsBridge {
   constructor(
     private readonly dispatcher: Dispatcher,
     private readonly config: SdkConfig,
-    private readonly diagnostics: Diagnostics
+    private readonly diagnostics: Diagnostics,
+    private readonly redactor: AttributeRedactor
   ) {}
 
   setup(): Meter {
@@ -39,7 +41,8 @@ export class MetricsBridge {
       exporter: new OtelMetricExporter(
         this.dispatcher,
         this.config,
-        this.diagnostics
+        this.diagnostics,
+        this.redactor
       ),
       exportIntervalMillis: intervalMs,
     });

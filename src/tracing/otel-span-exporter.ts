@@ -5,11 +5,13 @@ import { Dispatcher } from '../delivery/dispatcher';
 import { hrTimeToMs } from '../foundation/hr-time-to-ms';
 import { EventContext } from '../model/event-context';
 import { SpanRecord, SpanStatus } from '../model/span-record';
+import { AttributeRedactor } from '../processing/attribute-redactor';
 
 export class OtelSpanExporter implements SpanExporter {
   constructor(
     private readonly dispatcher: Dispatcher,
-    private readonly config: SdkConfig
+    private readonly config: SdkConfig,
+    private readonly redactor: AttributeRedactor
   ) {}
 
   export(
@@ -60,7 +62,7 @@ export class OtelSpanExporter implements SpanExporter {
       endTime,
       duration: endTime - startTime,
       status,
-      attributes: span.attributes,
+      attributes: this.redactor.redact(span.attributes),
     });
   }
 }
