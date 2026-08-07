@@ -2,6 +2,7 @@ import { isPlainObject } from '../../src/foundation/is-plain-object';
 import { isLogRecord } from '../../src/model/is-log-record';
 import { LogRecord } from '../../src/model/log-record';
 import { TelemetryEvent } from '../../src/model/telemetry-event';
+import { AttributeRedactor } from '../../src/processing/attribute-redactor';
 import { PiiRedactor } from '../../src/processing/pii-redactor';
 import { Attributes } from '../../src/types/attributes';
 
@@ -42,7 +43,7 @@ describe('PiiRedactor', () => {
       context: { service: 's', environment: 'e' },
     };
 
-    expect(new PiiRedactor(['password']).process(event)).toBe(event);
+    expect(new PiiRedactor(new AttributeRedactor(['password'])).process(event)).toBe(event);
   });
 
   it('passes a log without attributes through by reference', () => {
@@ -55,11 +56,11 @@ describe('PiiRedactor', () => {
       message: 'm',
     };
 
-    expect(new PiiRedactor(['password']).process(event)).toBe(event);
+    expect(new PiiRedactor(new AttributeRedactor(['password'])).process(event)).toBe(event);
   });
 
   it('masks top-level sensitive keys case-insensitively and keeps the rest', () => {
-    const out = new PiiRedactor(['password', 'authorization']).process(
+    const out = new PiiRedactor(new AttributeRedactor(['password', 'authorization'])).process(
       logWith({ password: 'p', Authorization: 'Bearer x', userId: 42 })
     );
 
@@ -71,7 +72,7 @@ describe('PiiRedactor', () => {
   });
 
   it('redacts nested objects and arrays of objects recursively', () => {
-    const out = new PiiRedactor(['token']).process(
+    const out = new PiiRedactor(new AttributeRedactor(['token'])).process(
       logWith({
         user: { name: 'a', token: 't' },
         events: [
@@ -91,7 +92,7 @@ describe('PiiRedactor', () => {
   });
 
   it('masks a matched key whose value is an object without recursing into it', () => {
-    const out = new PiiRedactor(['authorization']).process(
+    const out = new PiiRedactor(new AttributeRedactor(['authorization'])).process(
       logWith({ Authorization: { scheme: 'Bearer', raw: 'x' } })
     );
 
@@ -102,7 +103,7 @@ describe('PiiRedactor', () => {
     const input = logWith({ ssn: '123', nested: { ssn: '456' }, list: [{ ssn: '789' }] });
     const snapshot = JSON.parse(JSON.stringify(input));
 
-    const out = new PiiRedactor(['ssn']).process(input);
+    const out = new PiiRedactor(new AttributeRedactor(['ssn'])).process(input);
 
     expect(out).not.toBe(input);
     expect(Object.isFrozen(out)).toBe(true);

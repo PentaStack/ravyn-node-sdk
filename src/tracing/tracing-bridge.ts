@@ -1,6 +1,7 @@
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
   BatchSpanProcessor,
+  ParentBasedSampler,
   TraceIdRatioBasedSampler,
 } from '@opentelemetry/sdk-trace-base';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
@@ -13,6 +14,7 @@ import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 import { SdkConfig } from '../config/config';
 import { Dispatcher } from '../delivery/dispatcher';
+import { AttributeRedactor } from '../processing/attribute-redactor';
 import { OtelSpanExporter } from './otel-span-exporter';
 
 export class TracingBridge {
@@ -21,7 +23,8 @@ export class TracingBridge {
 
   constructor(
     private readonly dispatcher: Dispatcher,
-    private readonly config: SdkConfig
+    private readonly config: SdkConfig,
+    private readonly redactor: AttributeRedactor
   ) {}
 
   setup(): void {
@@ -35,19 +38,23 @@ export class TracingBridge {
     });
     this.provider = new NodeTracerProvider({
       resource,
-      sampler: new TraceIdRatioBasedSampler(ratio),
+      sampler: new ParentBasedSampler({
+        root: new TraceIdRatioBasedSampler(ratio),
+      }),
       spanProcessors: [
         new BatchSpanProcessor(
-          new OtelSpanExporter(this.dispatcher, this.config)
+          new OtelSpanExporter(this.dispatcher, this.config, this.redactor)
         ),
       ],
     });
-    this.provider.register();
+    this.provider.register({ contextManager: null });
     this.unregister = registerInstrumentations({
       instrumentations: getNodeAutoInstrumentations({
         '@opentelemetry/instrumentation-fs': { enabled: false },
         '@opentelemetry/instrumentation-runtime-node': { enabled: false },
         '@opentelemetry/instrumentation-host-metrics': { enabled: false },
+        '@opentelemetry/instrumentation-net': { enabled: false },
+        '@opentelemetry/instrumentation-dns': { enabled: false },
       }),
       tracerProvider: this.provider,
     });

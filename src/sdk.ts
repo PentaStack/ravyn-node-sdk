@@ -20,6 +20,7 @@ import { Dispatcher } from './delivery/dispatcher';
 import { EventQueue } from './delivery/event-queue';
 import { Exporter } from './delivery/exporter';
 import { HttpExporter } from './delivery/http-exporter';
+import { UntracedExporter } from './tracing/untraced-exporter';
 import { RetryPolicy } from './delivery/retry-policy';
 import { Clock } from './foundation/clock';
 import { Diagnostics } from './foundation/diagnostics';
@@ -41,6 +42,7 @@ import { ContextAccessor } from './tracing/context-accessor';
 import { TracingBridge } from './tracing/tracing-bridge';
 import { MetricsBridge } from './metrics/metrics-bridge';
 import { RuntimeMetrics } from './metrics/runtime-metrics';
+import { AttributeRedactor } from './processing/attribute-redactor';
 import { ContextEnricher } from './processing/context-enricher';
 import { PiiRedactor } from './processing/pii-redactor';
 import { RateSampler } from './processing/rate-sampler';
@@ -157,7 +159,8 @@ export function createSdk(
   } = {}
 ): Sdk {
   const clock = dependencies.clock ?? new SystemClock();
-  const exporter = dependencies.exporter ?? new HttpExporter(config.dsn);
+  const exporter =
+    dependencies.exporter ?? new UntracedExporter(new HttpExporter(config.dsn));
   const randomness = dependencies.randomness ?? new SystemRandomness();
   const registrar = dependencies.signals ?? new NodeProcessSignals();
   const processErrors = dependencies.processErrors ?? new NodeProcessErrors();
@@ -205,9 +208,10 @@ export function createSdk(
     config.environment,
     config.release
   );
+  const attributeRedactor = new AttributeRedactor(config.redact);
   const pipeline = new Pipeline([
     contextEnricher,
-    new PiiRedactor(config.redact),
+    new PiiRedactor(attributeRedactor),
     new RateSampler(randomness, config.sampleRate),
   ]);
   const context: EventContext = { service: config.service, environment: config.environment };
@@ -215,11 +219,11 @@ export function createSdk(
   const writeGuard: WriteGuard = { active: false };
   otelContext.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   const tracingBridge = (config.tracing?.enabled ?? defaults.TRACING.ENABLED)
-    ? new TracingBridge(dispatcher, config)
+    ? new TracingBridge(dispatcher, config, attributeRedactor)
     : undefined;
   tracingBridge?.setup();
   const metricsBridge = (config.metrics?.enabled ?? defaults.METRICS.ENABLED)
-    ? new MetricsBridge(dispatcher, config, diagnostics)
+    ? new MetricsBridge(dispatcher, config, diagnostics, attributeRedactor)
     : undefined;
   const runtimeMetrics = metricsBridge !== undefined ? new RuntimeMetrics(metricsBridge.setup()) : undefined;
   runtimeMetrics?.install();

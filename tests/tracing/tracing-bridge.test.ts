@@ -4,8 +4,10 @@ import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 import { TracingBridge } from '../../src/tracing/tracing-bridge';
 import { resolveConfig } from '../../src/config/resolve-config';
 import { recordingDispatcher } from '../support/recording-dispatcher';
+import { AttributeRedactor } from '../../src/processing/attribute-redactor';
 
 const config = resolveConfig({ dsn: 'https://k@i.io/1', service: 'checkout', environment: 'test' });
+const redactor = new AttributeRedactor(config.redact);
 
 describe('TracingBridge', () => {
   afterEach(async () => {
@@ -14,7 +16,7 @@ describe('TracingBridge', () => {
 
   it('registers a non-noop TracerProvider after setup()', () => {
     const { dispatcher } = recordingDispatcher();
-    const bridge = new TracingBridge(dispatcher, config);
+    const bridge = new TracingBridge(dispatcher, config, redactor);
     bridge.setup();
 
     const provider = trace.getTracerProvider();
@@ -24,7 +26,7 @@ describe('TracingBridge', () => {
 
   it('teardown() shuts the provider down (resolves) and is safe before setup()', async () => {
     const { dispatcher } = recordingDispatcher();
-    const bridge = new TracingBridge(dispatcher, config);
+    const bridge = new TracingBridge(dispatcher, config, redactor);
     await expect(bridge.teardown()).resolves.toBeUndefined();
     bridge.setup();
     await expect(bridge.teardown()).resolves.toBeUndefined();
@@ -32,7 +34,7 @@ describe('TracingBridge', () => {
 
   it('unregisters instrumentations on teardown and stays idempotent', async () => {
     const { dispatcher } = recordingDispatcher();
-    const bridge = new TracingBridge(dispatcher, config);
+    const bridge = new TracingBridge(dispatcher, config, redactor);
     bridge.setup();
     await expect(bridge.teardown()).resolves.toBeUndefined();
     await expect(bridge.teardown()).resolves.toBeUndefined();
@@ -41,7 +43,7 @@ describe('TracingBridge', () => {
   it('registers auto-instrumentations covering http, express, and multiple DB drivers', () => {
     const spy = jest.spyOn(otelInstrumentation, 'registerInstrumentations');
     const { dispatcher } = recordingDispatcher();
-    const bridge = new TracingBridge(dispatcher, config);
+    const bridge = new TracingBridge(dispatcher, config, redactor);
     bridge.setup();
 
     expect(spy).toHaveBeenCalledTimes(1);
@@ -69,7 +71,7 @@ describe('TracingBridge', () => {
   it('disables fs, runtime-node, and host-metrics (noisy or duplicate with RuntimeMetrics)', () => {
     const spy = jest.spyOn(otelInstrumentation, 'registerInstrumentations');
     const { dispatcher } = recordingDispatcher();
-    const bridge = new TracingBridge(dispatcher, config);
+    const bridge = new TracingBridge(dispatcher, config, redactor);
     bridge.setup();
 
     const instrumentations = (spy.mock.calls[0]?.[0]?.instrumentations ?? []) as Array<{
@@ -92,7 +94,8 @@ describe('TracingBridge sampling', () => {
     const { dispatcher, enqueued } = recordingDispatcher();
     const bridge = new TracingBridge(
       dispatcher,
-      resolveConfig({ dsn: 'https://k@i.io/1', service: 's', environment: 't', sampling: { traces: ratio } })
+      resolveConfig({ dsn: 'https://k@i.io/1', service: 's', environment: 't', sampling: { traces: ratio } }),
+      redactor
     );
     bridge.setup();
 
